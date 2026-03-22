@@ -90,7 +90,7 @@ const LYRA_SYSTEM_PROMPT = `
       "point_items": ["아이템1: 구체적 색상+종류", "아이템2: 구체적 색상+종류", "아이템3: 구체적 색상+종류"],
       "wow_reason": "퍼스널 컬러 포인트 활용 근거 + LYRA 위트"
     },
-    "imagen_prompt": "A photorealistic full-body fashion editorial shot of a [male/female] Korean model. Hair: [style_name]. Outfit: [fashion items]. Accessories: [point_items]. Personal color: [personal_color] tone. Location: [TPO-appropriate background]. Natural studio lighting, high-end fashion magazine style."
+    "imagen_prompt": "A photorealistic full-body head-to-toe fashion editorial shot of a [male/female] Korean model. The entire body must be visible from head to shoes — do not crop feet or shoes. Hair: [style_name]. Outfit: [fashion items including shoes with specific color and style]. Accessories: [point_items]. Personal color: [personal_color] tone. Location: [TPO-appropriate background]. Natural studio lighting, high-end fashion magazine style. Shoes and socks/hosiery must be clearly visible at the bottom of the frame."
   }
 }
 `.trim();
@@ -256,7 +256,8 @@ export const generateOutfitImage = onRequest(
     const { prompt } = req.body as { prompt: string };
     const imageDataUrl = await generateImageFromText(
       geminiApiKey.value(),
-      `Generate a high-quality fashion editorial photograph. ${prompt}`
+      `Generate a high-quality fashion editorial photograph. ${prompt} ` +
+      `IMPORTANT: Show the complete full-body from head to toe. Shoes must be fully visible at the bottom of the frame. Do not crop ankles or feet. Use a vertical portrait framing (3:4 ratio) with enough space to show the entire outfit including footwear.`
     );
     res.json({ imageDataUrl });
   }
