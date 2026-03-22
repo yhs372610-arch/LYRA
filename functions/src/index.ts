@@ -191,26 +191,58 @@ export const analyzeStyle = onRequest(
 );
 
 // ============================================================
-// 2. 헤어 스타일 이미지 생성
+// 2. 헤어 스타일 이미지 합성 (사용자 사진 기반 편집)
 // ============================================================
 export const generateHairImage = onRequest(
   { secrets: [geminiApiKey], region: "us-central1", cors: true, invoker: "public" },
   async (req, res) => {
     if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
 
-    const { hairStyleName, actionPlan, gender, personalColor } = req.body as {
-      hairStyleName: string; actionPlan: string; gender: string; personalColor: string;
+    const { hairStyleName, actionPlan, gender: _gender, personalColor: _pc, imageBase64, mimeType } = req.body as {
+      hairStyleName: string;
+      actionPlan: string;
+      gender: string;
+      personalColor: string;
+      imageBase64: string;
+      mimeType: string;
     };
 
-    const genderStr = gender === "여성" ? "female" : "male";
-    const prompt =
-      `Korean hair salon portfolio photograph. A ${genderStr} Korean model with a "${hairStyleName}" hairstyle. ` +
-      `${actionPlan}. ${personalColor} personal color tone. ` +
-      `Clean white studio background, professional beauty photography lighting, ` +
-      `sharp focus on hair texture and style details, high quality fashion magazine style.`;
+    const instruction =
+      `이 사람의 헤어스타일만 "${hairStyleName}"으로 자연스럽게 바꿔주세요. ` +
+      `스타일링: ${actionPlan}. ` +
+      `얼굴, 피부색, 의상, 배경은 절대 변경하지 말고, 오직 헤어스타일만 교체해주세요. ` +
+      `Change only the hairstyle to "${hairStyleName}". Keep face, skin tone, clothing, and background identical.`;
 
-    const imageDataUrl = await generateImageFromText(geminiApiKey.value(), prompt);
-    res.json({ imageDataUrl });
+    const editRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key=${geminiApiKey.value()}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [
+          { inlineData: { mimeType, data: imageBase64 } },
+          { text: instruction },
+        ]}],
+        generationConfig: { responseModalities: ["IMAGE", "TEXT"] },
+      }),
+    });
+
+    const data = await editRes.json() as {
+      candidates?: Array<{ content: { parts: Array<{ inlineData?: { mimeType: string; data: string } }> } }>;
+      error?: { message: string };
+    };
+
+    if (!editRes.ok || data.error) {
+      console.error("[generateHairImage] 편집 오류:", data.error?.message);
+      res.json({ imageDataUrl: null });
+      return;
+    }
+
+    const part = data.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+    if (!part?.inlineData) {
+      res.json({ imageDataUrl: null });
+      return;
+    }
+
+    res.json({ imageDataUrl: `data:${part.inlineData.mimeType};base64,${part.inlineData.data}` });
   }
 );
 

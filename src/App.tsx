@@ -156,16 +156,21 @@ function HairCard({
     <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
       {/* 헤어 합성 이미지 */}
       {(imageLoading || imageUrl) && (
-        <div className="p-4 pb-0">
+        <div className="p-4 pb-0 relative">
           {imageLoading ? (
-            <ImageSkeleton aspectRatio="aspect-[4/5]" message="헤어 이미지 생성 중..." />
+            <ImageSkeleton aspectRatio="aspect-[4/5]" message="헤어 합성 중..." />
           ) : (
             imageUrl && (
-              <img
-                src={imageUrl}
-                alt="헤어스타일 이미지"
-                className="w-full rounded-xl object-cover"
-              />
+              <>
+                <img
+                  src={imageUrl}
+                  alt="헤어 합성 미리보기"
+                  className="w-full rounded-xl object-cover"
+                />
+                <span className="absolute top-3 right-3 bg-black/50 text-white text-[10px] px-2 py-1 rounded-full">
+                  헤어 합성 미리보기
+                </span>
+              </>
             )
           )}
         </div>
@@ -200,14 +205,19 @@ function FashionCard({
     <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
       {/* 코디 이미지 */}
       {(imageLoading || imageUrl) && (
-        <div>
+        <div className="relative">
           {imageLoading ? (
             <div className="p-4 pb-0">
               <ImageSkeleton aspectRatio="aspect-[3/4]" message="코디 이미지 생성 중..." />
             </div>
           ) : (
             imageUrl && (
-              <img src={imageUrl} alt="코디 이미지" className="w-full object-cover max-h-[520px]" />
+              <>
+                <img src={imageUrl} alt="코디 참고 이미지" className="w-full object-cover max-h-[520px]" />
+                <span className="absolute top-3 right-3 bg-black/50 text-white text-[10px] px-2 py-1 rounded-full">
+                  참고 코디 이미지
+                </span>
+              </>
             )
           )}
         </div>
@@ -537,16 +547,18 @@ export default function App() {
   }
 
   // 분석 완료 후 이미지 생성 (모두 병렬, non-blocking)
-  function launchImageGenerations(response: LyraSuccessResponse) {
+  function launchImageGenerations(response: LyraSuccessResponse, imageBase64: string, mimeType: string) {
     const { hair, items, imagen_prompt } = response.recommendations;
 
-    // 1) 헤어 스타일 참고 이미지
+    // 1) 헤어 스타일 합성 이미지 (사용자 사진 기반)
     setHairImageLoading(true);
     generateHairStyleImage(
       hair.style_name,
       hair.action_plan,
       gender ?? "남성",
       response.analysis.personal_color,
+      imageBase64,
+      mimeType,
     )
       .then((url) => { if (url) setHairImageUrl(url); })
       .finally(() => setHairImageLoading(false));
@@ -600,7 +612,7 @@ export default function App() {
       setResult(response);
 
       // 이미지 생성은 분석 완료 후 병렬 실행 (UI 블로킹 없음)
-      launchImageGenerations(response);
+      launchImageGenerations(response, imageBase64, mimeType);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "알 수 없는 오류가 발생했습니다.";
       setError(msg);

@@ -5,9 +5,11 @@ export async function generateHairStyleImage(
   actionPlan: string,
   gender: string,
   personalColor: string,
+  imageBase64: string,
+  mimeType: string,
 ): Promise<string | null> {
   const res = await post<{ imageDataUrl: string | null }>("generateHairImage", {
-    hairStyleName, actionPlan, gender, personalColor,
+    hairStyleName, actionPlan, gender, personalColor, imageBase64, mimeType,
   });
   return res.imageDataUrl;
 }
