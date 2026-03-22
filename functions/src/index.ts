@@ -26,20 +26,36 @@ async function verifyAuth(authHeader: string | undefined): Promise<string | null
   }
 }
 
-// 토큰 검증 + 사용량 체크 (analyzeStyle용)
+// 어드민 Custom Claim 검증
+async function verifyAdmin(authHeader: string | undefined): Promise<string | null> {
+  if (!authHeader?.startsWith("Bearer ")) return null;
+  try {
+    const decoded = await admin.auth().verifyIdToken(authHeader.slice(7));
+    if (decoded.admin !== true) return null;
+    return decoded.uid;
+  } catch {
+    return null;
+  }
+}
+
+// 토큰 검증 + 사용량 체크 (analyzeStyle용, customLimit 반영)
 async function verifyAndCheckLimit(
   authHeader: string | undefined
-): Promise<{ uid: string; todayCount: number } | null> {
+): Promise<{ uid: string; todayCount: number; effectiveLimit: number } | null> {
   if (!authHeader?.startsWith("Bearer ")) return null;
   const token = authHeader.slice(7);
   try {
     const decoded = await admin.auth().verifyIdToken(token);
     const uid = decoded.uid;
     const date = getTodayKST();
-    const ref = db.doc(`users/${uid}/usage/${date}`);
-    const snap = await ref.get();
-    const todayCount = snap.exists ? (snap.data()?.count ?? 0) : 0;
-    return { uid, todayCount };
+    const [usageSnap, settingsSnap] = await Promise.all([
+      db.doc(`users/${uid}/usage/${date}`).get(),
+      db.doc(`users/${uid}/settings`).get(),
+    ]);
+    const todayCount = usageSnap.exists ? (usageSnap.data()?.count ?? 0) : 0;
+    const customLimit = settingsSnap.exists ? (settingsSnap.data()?.customLimit ?? null) : null;
+    const effectiveLimit = customLimit !== null ? customLimit : DAILY_LIMIT;
+    return { uid, todayCount, effectiveLimit };
   } catch {
     return null;
   }
@@ -196,9 +212,9 @@ export const analyzeStyle = onRequest(
       res.status(401).json({ error_message: "로그인이 필요합니다. Google 계정으로 로그인해 주세요." });
       return;
     }
-    if (authResult.todayCount >= DAILY_LIMIT) {
+    if (authResult.todayCount >= authResult.effectiveLimit) {
       res.status(429).json({
-        error_message: `오늘 무료 분석 횟수(${DAILY_LIMIT}회)를 모두 사용했습니다. 내일 다시 시도해 주세요.`,
+        error_message: `오늘 무료 분석 횟수(${authResult.effectiveLimit}회)를 모두 사용했습니다. 내일 다시 시도해 주세요.`,
       });
       return;
     }
@@ -212,6 +228,15 @@ export const analyzeStyle = onRequest(
       userProfile?: { gender?: string; face_shape?: string; body_type?: string; personal_color?: string };
       fashionStyles?: string[];
     };
+
+    if (!validateImageSize(imageBase64)) {
+      res.status(413).json({ error_message: "이미지 크기가 너무 큽니다. (최대 10MB)" });
+      return;
+    }
+    if (bodyImageBase64 && !validateImageSize(bodyImageBase64)) {
+      res.status(413).json({ error_message: "전신 사진 크기가 너무 큽니다. (최대 10MB)" });
+      return;
+    }
 
     const client = new GoogleGenerativeAI(geminiApiKey.value());
     const model = client.getGenerativeModel({
@@ -262,7 +287,7 @@ export const analyzeStyle = onRequest(
 
     // 분석 성공 → 사용량 +1
     await incrementUsage(authResult.uid);
-    res.json({ ...parsed, remainingToday: DAILY_LIMIT - authResult.todayCount - 1 });
+    res.json({ ...parsed, remainingToday: authResult.effectiveLimit - authResult.todayCount - 1 });
   }
 );
 
@@ -285,6 +310,11 @@ export const generateHairImage = onRequest(
       imageBase64: string;
       mimeType: string;
     };
+
+    if (!validateImageSize(imageBase64)) {
+      res.status(413).json({ error_message: "이미지 크기가 너무 큽니다. (최대 10MB)" });
+      return;
+    }
 
     // 사용자 사진 기반 헤어 편집 (gemini-2.5-flash-image)
     // 실패 시 다른 사람의 이미지를 보여주지 않기 위해 폴백 이미지 생성 없음
@@ -411,5 +441,126 @@ export const generateItemImageFn = onRequest(
 
     const imageDataUrl = await generateImageFromText(geminiApiKey.value(), prompt);
     res.json({ imageDataUrl });
+  }
+);
+
+// ============================================================
+// 5. 어드민 — 최초 어드민 등록 / 기존 어드민이 타인 등록
+// ============================================================
+export const setAdminClaim = onRequest(
+  { region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public" },
+  async (req, res) => {
+    if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
+
+    const uid = await verifyAuth(req.headers.authorization);
+    if (!uid) { res.status(401).json({ error: "로그인이 필요합니다." }); return; }
+
+    const { targetUid } = req.body as { targetUid?: string };
+    const finalTargetUid = targetUid ?? uid;
+
+    // 시스템에 어드민이 이미 있는지 확인
+    const metaSnap = await db.doc("adminConfig/meta").get();
+    const initialized = metaSnap.exists && metaSnap.data()?.initialized === true;
+
+    if (initialized) {
+      // 이미 초기화됨 → 기존 어드민만 호출 가능
+      const adminUid = await verifyAdmin(req.headers.authorization);
+      if (!adminUid) { res.status(403).json({ error: "어드민 권한이 없습니다." }); return; }
+    }
+
+    await admin.auth().setCustomUserClaims(finalTargetUid, { admin: true });
+
+    if (!initialized) {
+      await db.doc("adminConfig/meta").set({
+        initialized: true,
+        firstAdminUid: finalTargetUid,
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+    }
+
+    res.json({ success: true, targetUid: finalTargetUid });
+  }
+);
+
+// ============================================================
+// 6. 어드민 — 유저 목록 조회 (오늘 사용량 + customLimit 포함)
+// ============================================================
+export const adminGetUsers = onRequest(
+  { region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public" },
+  async (req, res) => {
+    if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
+
+    const adminUid = await verifyAdmin(req.headers.authorization);
+    if (!adminUid) { res.status(403).json({ error: "어드민 권한이 없습니다." }); return; }
+
+    const listResult = await admin.auth().listUsers(200);
+    const today = getTodayKST();
+
+    const users = await Promise.all(
+      listResult.users.map(async (u) => {
+        const [usageSnap, settingsSnap] = await Promise.all([
+          db.doc(`users/${u.uid}/usage/${today}`).get(),
+          db.doc(`users/${u.uid}/settings`).get(),
+        ]);
+        return {
+          uid: u.uid,
+          email: u.email ?? "",
+          displayName: u.displayName ?? "",
+          photoURL: u.photoURL ?? "",
+          disabled: u.disabled,
+          isAdmin: u.customClaims?.admin === true,
+          todayCount: usageSnap.exists ? (usageSnap.data()?.count ?? 0) : 0,
+          customLimit: settingsSnap.exists ? (settingsSnap.data()?.customLimit ?? null) : null,
+          createdAt: u.metadata.creationTime,
+        };
+      })
+    );
+
+    // 가입일 최신순 정렬
+    users.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    res.json({ users, defaultLimit: DAILY_LIMIT });
+  }
+);
+
+// ============================================================
+// 7. 어드민 — 유저 차단 / 해제
+// ============================================================
+export const adminSetUserDisabled = onRequest(
+  { region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public" },
+  async (req, res) => {
+    if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
+
+    const adminUid = await verifyAdmin(req.headers.authorization);
+    if (!adminUid) { res.status(403).json({ error: "어드민 권한이 없습니다." }); return; }
+
+    const { targetUid, disabled } = req.body as { targetUid: string; disabled: boolean };
+    if (!targetUid) { res.status(400).json({ error: "targetUid 필요" }); return; }
+
+    await admin.auth().updateUser(targetUid, { disabled });
+    res.json({ success: true, targetUid, disabled });
+  }
+);
+
+// ============================================================
+// 8. 어드민 — 유저 일일 한도 조정 (null = 기본값 복원)
+// ============================================================
+export const adminSetUserLimit = onRequest(
+  { region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public" },
+  async (req, res) => {
+    if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
+
+    const adminUid = await verifyAdmin(req.headers.authorization);
+    if (!adminUid) { res.status(403).json({ error: "어드민 권한이 없습니다." }); return; }
+
+    const { targetUid, customLimit } = req.body as { targetUid: string; customLimit: number | null };
+    if (!targetUid) { res.status(400).json({ error: "targetUid 필요" }); return; }
+
+    const settingsRef = db.doc(`users/${targetUid}/settings`);
+    if (customLimit === null) {
+      await settingsRef.set({ customLimit: admin.firestore.FieldValue.delete() }, { merge: true });
+    } else {
+      await settingsRef.set({ customLimit }, { merge: true });
+    }
+    res.json({ success: true, targetUid, customLimit });
   }
 );

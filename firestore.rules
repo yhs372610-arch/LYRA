@@ -10,6 +10,15 @@ service cloud.firestore {
     match /users/{uid}/analyses/{analysisId} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
+    // 개인 설정 (customLimit 등) — 본인만 읽기 가능, 쓰기는 Cloud Function만
+    match /users/{uid}/settings {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+    // adminConfig — 클라이언트 접근 전면 차단 (Cloud Function Admin SDK만 접근)
+    match /adminConfig/{doc} {
+      allow read, write: if false;
+    }
     // 그 외 모든 접근 차단
     match /{document=**} {
       allow read, write: if false;
