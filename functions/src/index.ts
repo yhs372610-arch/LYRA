@@ -191,14 +191,14 @@ export const analyzeStyle = onRequest(
 );
 
 // ============================================================
-// 2. 헤어 스타일 이미지 합성 (사용자 사진 기반 편집)
+// 2. 헤어 스타일 이미지 합성 (사용자 사진 기반 편집 → 실패 시 참고 이미지)
 // ============================================================
 export const generateHairImage = onRequest(
   { secrets: [geminiApiKey], region: "us-central1", cors: true, invoker: "public" },
   async (req, res) => {
     if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
 
-    const { hairStyleName, actionPlan, gender: _gender, personalColor: _pc, imageBase64, mimeType } = req.body as {
+    const { hairStyleName, actionPlan, gender, personalColor, imageBase64, mimeType } = req.body as {
       hairStyleName: string;
       actionPlan: string;
       gender: string;
@@ -207,42 +207,45 @@ export const generateHairImage = onRequest(
       mimeType: string;
     };
 
-    const instruction =
-      `이 사람의 헤어스타일만 "${hairStyleName}"으로 자연스럽게 바꿔주세요. ` +
-      `스타일링: ${actionPlan}. ` +
-      `얼굴, 피부색, 의상, 배경은 절대 변경하지 말고, 오직 헤어스타일만 교체해주세요. ` +
-      `Change only the hairstyle to "${hairStyleName}". Keep face, skin tone, clothing, and background identical.`;
+    // 1차 시도: 사용자 사진 기반 헤어 편집 (gemini-2.0-flash-preview-image-generation)
+    const editInstruction =
+      `Edit this person's hairstyle only to "${hairStyleName}". ${actionPlan}. ` +
+      `Keep the face, skin tone, clothing, and background completely unchanged. Only modify the hair.`;
 
-    const editRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key=${geminiApiKey.value()}`, {
+    const editRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-preview-image-generation:generateContent?key=${geminiApiKey.value()}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         contents: [{ role: "user", parts: [
+          { text: editInstruction },
           { inlineData: { mimeType, data: imageBase64 } },
-          { text: instruction },
         ]}],
-        generationConfig: { responseModalities: ["IMAGE", "TEXT"] },
+        generationConfig: { responseModalities: ["IMAGE"] },
       }),
     });
 
-    const data = await editRes.json() as {
+    const editData = await editRes.json() as {
       candidates?: Array<{ content: { parts: Array<{ inlineData?: { mimeType: string; data: string } }> } }>;
       error?: { message: string };
     };
 
-    if (!editRes.ok || data.error) {
-      console.error("[generateHairImage] 편집 오류:", data.error?.message);
-      res.json({ imageDataUrl: null });
+    const editPart = editData.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+    if (editRes.ok && !editData.error && editPart?.inlineData) {
+      res.json({ imageDataUrl: `data:${editPart.inlineData.mimeType};base64,${editPart.inlineData.data}`, synthesized: true });
       return;
     }
 
-    const part = data.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
-    if (!part?.inlineData) {
-      res.json({ imageDataUrl: null });
-      return;
-    }
+    console.warn("[generateHairImage] 편집 실패, 참고 이미지로 폴백:", editData.error?.message);
 
-    res.json({ imageDataUrl: `data:${part.inlineData.mimeType};base64,${part.inlineData.data}` });
+    // 2차 폴백: 텍스트 기반 헤어 참고 이미지
+    const genderStr = gender === "여성" ? "female" : "male";
+    const fallbackPrompt =
+      `Korean hair salon portfolio photograph. A ${genderStr} Korean model with "${hairStyleName}" hairstyle. ` +
+      `${actionPlan}. ${personalColor} personal color tone. ` +
+      `Clean white studio background, professional beauty photography lighting, sharp focus on hair.`;
+
+    const fallbackUrl = await generateImageFromText(geminiApiKey.value(), fallbackPrompt);
+    res.json({ imageDataUrl: fallbackUrl, synthesized: false });
   }
 );
 

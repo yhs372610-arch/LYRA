@@ -147,10 +147,12 @@ function HairCard({
   hair,
   imageUrl,
   imageLoading,
+  synthesized,
 }: {
   hair: LyraHair;
   imageUrl: string | null;
   imageLoading: boolean;
+  synthesized: boolean;
 }) {
   return (
     <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
@@ -164,11 +166,11 @@ function HairCard({
               <>
                 <img
                   src={imageUrl}
-                  alt="헤어 합성 미리보기"
+                  alt="헤어 미리보기"
                   className="w-full rounded-xl object-cover"
                 />
                 <span className="absolute top-3 right-3 bg-black/50 text-white text-[10px] px-2 py-1 rounded-full">
-                  헤어 합성 미리보기
+                  {synthesized ? "헤어 합성 미리보기" : "헤어 참고 이미지"}
                 </span>
               </>
             )
@@ -474,6 +476,7 @@ export default function App() {
   // 섹션별 독립 이미지 상태
   const [hairImageUrl, setHairImageUrl] = useState<string | null>(null);
   const [hairImageLoading, setHairImageLoading] = useState(false);
+  const [hairSynthesized, setHairSynthesized] = useState(false);
   const [outfitImageUrl, setOutfitImageUrl] = useState<string | null>(null);
   const [outfitImageLoading, setOutfitImageLoading] = useState(false);
   const [itemImages, setItemImages] = useState<(string | null)[]>([]);
@@ -520,6 +523,7 @@ export default function App() {
   function resetImages() {
     setHairImageUrl(null);
     setHairImageLoading(false);
+    setHairSynthesized(false);
     setOutfitImageUrl(null);
     setOutfitImageLoading(false);
     setItemImages([]);
@@ -560,7 +564,12 @@ export default function App() {
       imageBase64,
       mimeType,
     )
-      .then((url) => { if (url) setHairImageUrl(url); })
+      .then(({ imageDataUrl, synthesized }) => {
+        if (imageDataUrl) {
+          setHairImageUrl(imageDataUrl);
+          setHairSynthesized(synthesized);
+        }
+      })
       .finally(() => setHairImageLoading(false));
 
     // 2) 코디 이미지
@@ -938,6 +947,7 @@ export default function App() {
               hair={result.recommendations.hair}
               imageUrl={hairImageUrl}
               imageLoading={hairImageLoading}
+              synthesized={hairSynthesized}
             />
 
             {/* Layer 2 — 패션 (코디 이미지 포함) */}

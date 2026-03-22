@@ -7,11 +7,11 @@ export async function generateHairStyleImage(
   personalColor: string,
   imageBase64: string,
   mimeType: string,
-): Promise<string | null> {
-  const res = await post<{ imageDataUrl: string | null }>("generateHairImage", {
+): Promise<{ imageDataUrl: string | null; synthesized: boolean }> {
+  const res = await post<{ imageDataUrl: string | null; synthesized: boolean }>("generateHairImage", {
     hairStyleName, actionPlan, gender, personalColor, imageBase64, mimeType,
   });
-  return res.imageDataUrl;
+  return res;
 }
 
 export async function generateOutfitImageVertexAI(prompt: string): Promise<string | null> {
