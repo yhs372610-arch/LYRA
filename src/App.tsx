@@ -148,30 +148,43 @@ function HairCard({
   imageUrl,
   imageLoading,
   synthesized,
+  originalPhotoUrl,
 }: {
   hair: LyraHair;
   imageUrl: string | null;
   imageLoading: boolean;
   synthesized: boolean;
+  originalPhotoUrl: string | null;
 }) {
+  // 합성 성공: imageUrl + synthesized=true
+  // 합성 실패: imageUrl=null, synthesized=false → 원본 사진 표시
+  const displayUrl = imageUrl ?? (synthesized ? null : originalPhotoUrl);
+  const isSynthesized = imageUrl !== null && synthesized;
+  const isOriginalFallback = !isSynthesized && displayUrl !== null && !imageLoading;
+
   return (
     <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
-      {/* 헤어 합성 이미지 */}
-      {(imageLoading || imageUrl) && (
+      {/* 헤어 이미지 영역 */}
+      {(imageLoading || displayUrl) && (
         <div className="p-4 pb-0 relative">
           {imageLoading ? (
             <ImageSkeleton aspectRatio="aspect-[4/5]" message="헤어 합성 중..." />
           ) : (
-            imageUrl && (
+            displayUrl && (
               <>
                 <img
-                  src={imageUrl}
+                  src={displayUrl}
                   alt="헤어 미리보기"
                   className="w-full rounded-xl object-cover"
                 />
                 <span className="absolute top-3 right-3 bg-black/50 text-white text-[10px] px-2 py-1 rounded-full">
-                  {synthesized ? "헤어 합성 미리보기" : "헤어 참고 이미지"}
+                  {isSynthesized ? "헤어 합성 미리보기" : "내 사진 기준 추천"}
                 </span>
+                {isOriginalFallback && (
+                  <div className="absolute bottom-3 left-3 right-3 bg-black/60 text-white text-[11px] rounded-lg px-3 py-2 text-center leading-relaxed">
+                    ✂️ 아래 추천 헤어를 미용실에서 참고해보세요
+                  </div>
+                )}
               </>
             )
           )}
@@ -948,6 +961,7 @@ export default function App() {
               imageUrl={hairImageUrl}
               imageLoading={hairImageLoading}
               synthesized={hairSynthesized}
+              originalPhotoUrl={previewUrl}
             />
 
             {/* Layer 2 — 패션 (코디 이미지 포함) */}

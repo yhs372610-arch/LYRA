@@ -121,12 +121,12 @@ async function generateImageFromText(apiKey, prompt) {
 // ============================================================
 // 1. 스타일 분석 (Gemini 2.5 Flash)
 // ============================================================
-exports.analyzeStyle = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: true }, async (req, res) => {
+exports.analyzeStyle = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: true, invoker: "public" }, async (req, res) => {
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
         return;
     }
-    const { imageBase64, mimeType, scenario, userProfile, fashionStyles } = req.body;
+    const { imageBase64, mimeType, bodyImageBase64, bodyMimeType, scenario, userProfile, fashionStyles } = req.body;
     const client = new generative_ai_1.GoogleGenerativeAI(geminiApiKey.value());
     const model = client.getGenerativeModel({
         model: "gemini-2.5-flash",
@@ -141,13 +141,20 @@ exports.analyzeStyle = (0, https_1.onRequest)({ secrets: [geminiApiKey], region:
     const stylesLine = fashionStyles?.length
         ? `\n\n👗 사용자 선호 패션 스타일: [${fashionStyles.join(", ")}]\n이 스타일 감성을 패션 레이어에 최대한 반영하되, TPO 규칙과 퍼스널 컬러 원칙 안에서 조화시키세요.`
         : "";
+    const bodyPhotoLine = bodyImageBase64
+        ? `\n\n📷 두 번째 사진(전신)이 제공되었습니다. 전신 사진으로 체형을 정확히 분석하여 패션 레이어에 반영하세요.`
+        : `\n\n📷 얼굴/상반신 사진만 제공되었습니다. 체형은 "미제공"으로 처리하고 퍼스널 컬러와 TPO 중심으로 추천하세요.`;
     const userText = `[현재 상황(TPO)]\n- 카테고리: ${scenario.category}\n- 세부 상황: ${scenario.sub_category}` +
-        profileInfo + genderLine + stylesLine +
+        profileInfo + genderLine + stylesLine + bodyPhotoLine +
         `\n\n위 사진을 3-레이어(헤어/패션/아이템)로 분석하고 지정된 JSON 형식으로만 응답하세요.`;
-    const result = await model.generateContent([
+    const contentParts = [
         { inlineData: { mimeType, data: imageBase64 } },
-        { text: userText },
-    ]);
+    ];
+    if (bodyImageBase64 && bodyMimeType) {
+        contentParts.push({ inlineData: { mimeType: bodyMimeType, data: bodyImageBase64 } });
+    }
+    contentParts.push({ text: userText });
+    const result = await model.generateContent(contentParts);
     const rawText = result.response.text();
     const codeBlockMatch = rawText.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
     const jsonText = codeBlockMatch ? codeBlockMatch[1] : rawText.trim();
@@ -159,26 +166,46 @@ exports.analyzeStyle = (0, https_1.onRequest)({ secrets: [geminiApiKey], region:
     res.json(parsed);
 });
 // ============================================================
-// 2. 헤어 스타일 이미지 생성
+// 2. 헤어 스타일 이미지 합성 (사용자 사진 기반 편집 → 실패 시 참고 이미지)
 // ============================================================
-exports.generateHairImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: true }, async (req, res) => {
+exports.generateHairImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: true, invoker: "public" }, async (req, res) => {
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
         return;
     }
-    const { hairStyleName, actionPlan, gender, personalColor } = req.body;
-    const genderStr = gender === "여성" ? "female" : "male";
-    const prompt = `Korean hair salon portfolio photograph. A ${genderStr} Korean model with a "${hairStyleName}" hairstyle. ` +
-        `${actionPlan}. ${personalColor} personal color tone. ` +
-        `Clean white studio background, professional beauty photography lighting, ` +
-        `sharp focus on hair texture and style details, high quality fashion magazine style.`;
-    const imageDataUrl = await generateImageFromText(geminiApiKey.value(), prompt);
-    res.json({ imageDataUrl });
+    const { hairStyleName, actionPlan, gender, personalColor, imageBase64, mimeType } = req.body;
+    // 사용자 사진 기반 헤어 편집 (gemini-2.5-flash-image)
+    // 실패 시 다른 사람의 이미지를 보여주지 않기 위해 폴백 이미지 생성 없음
+    const editInstruction = `Edit this person's hair only: apply "${hairStyleName}" hairstyle. ` +
+        `${actionPlan}. ` +
+        `Keep the face, skin tone, expression, clothing, and background exactly the same. ` +
+        `Only modify the hair style and texture.`;
+    const editRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${geminiApiKey.value()}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            contents: [{ role: "user", parts: [
+                        { inlineData: { mimeType, data: imageBase64 } },
+                        { text: editInstruction },
+                    ] }],
+            generationConfig: { responseModalities: ["IMAGE"] },
+        }),
+    });
+    const editData = await editRes.json();
+    const editPart = editData.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+    if (editRes.ok && !editData.error && editPart?.inlineData) {
+        res.json({ imageDataUrl: `data:${editPart.inlineData.mimeType};base64,${editPart.inlineData.data}`, synthesized: true });
+        return;
+    }
+    // 합성 실패 시: 다른 사람 이미지를 보여주지 않고 null 반환
+    // 프론트엔드에서 사용자 원본 사진을 표시하도록 처리
+    console.warn("[generateHairImage] 헤어 합성 실패 (null 반환):", editData.error?.message);
+    res.json({ imageDataUrl: null, synthesized: false });
 });
 // ============================================================
 // 3. 코디 이미지 생성
 // ============================================================
-exports.generateOutfitImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: true }, async (req, res) => {
+exports.generateOutfitImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: true, invoker: "public" }, async (req, res) => {
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
         return;
@@ -190,7 +217,7 @@ exports.generateOutfitImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], 
 // ============================================================
 // 4. 아이템 이미지 생성
 // ============================================================
-exports.generateItemImageFn = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: true }, async (req, res) => {
+exports.generateItemImageFn = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: true, invoker: "public" }, async (req, res) => {
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
         return;

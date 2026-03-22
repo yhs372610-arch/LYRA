@@ -207,18 +207,21 @@ export const generateHairImage = onRequest(
       mimeType: string;
     };
 
-    // 1차 시도: 사용자 사진 기반 헤어 편집 (gemini-2.0-flash-preview-image-generation)
+    // 사용자 사진 기반 헤어 편집 (gemini-2.5-flash-image)
+    // 실패 시 다른 사람의 이미지를 보여주지 않기 위해 폴백 이미지 생성 없음
     const editInstruction =
-      `Edit this person's hairstyle only to "${hairStyleName}". ${actionPlan}. ` +
-      `Keep the face, skin tone, clothing, and background completely unchanged. Only modify the hair.`;
+      `Edit this person's hair only: apply "${hairStyleName}" hairstyle. ` +
+      `${actionPlan}. ` +
+      `Keep the face, skin tone, expression, clothing, and background exactly the same. ` +
+      `Only modify the hair style and texture.`;
 
-    const editRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-preview-image-generation:generateContent?key=${geminiApiKey.value()}`, {
+    const editRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${geminiApiKey.value()}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         contents: [{ role: "user", parts: [
-          { text: editInstruction },
           { inlineData: { mimeType, data: imageBase64 } },
+          { text: editInstruction },
         ]}],
         generationConfig: { responseModalities: ["IMAGE"] },
       }),
@@ -235,17 +238,10 @@ export const generateHairImage = onRequest(
       return;
     }
 
-    console.warn("[generateHairImage] 편집 실패, 참고 이미지로 폴백:", editData.error?.message);
-
-    // 2차 폴백: 텍스트 기반 헤어 참고 이미지
-    const genderStr = gender === "여성" ? "female" : "male";
-    const fallbackPrompt =
-      `Korean hair salon portfolio photograph. A ${genderStr} Korean model with "${hairStyleName}" hairstyle. ` +
-      `${actionPlan}. ${personalColor} personal color tone. ` +
-      `Clean white studio background, professional beauty photography lighting, sharp focus on hair.`;
-
-    const fallbackUrl = await generateImageFromText(geminiApiKey.value(), fallbackPrompt);
-    res.json({ imageDataUrl: fallbackUrl, synthesized: false });
+    // 합성 실패 시: 다른 사람 이미지를 보여주지 않고 null 반환
+    // 프론트엔드에서 사용자 원본 사진을 표시하도록 처리
+    console.warn("[generateHairImage] 헤어 합성 실패 (null 반환):", editData.error?.message);
+    res.json({ imageDataUrl: null, synthesized: false });
   }
 );
 
