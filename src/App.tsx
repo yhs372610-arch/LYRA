@@ -228,7 +228,7 @@ function FashionCard({
           ) : (
             imageUrl && (
               <>
-                <img src={imageUrl} alt="코디 참고 이미지" className="w-full object-cover max-h-[520px]" />
+                <img src={imageUrl} alt="코디 참고 이미지" className="w-full object-contain" />
                 <span className="absolute top-3 right-3 bg-black/50 text-white text-[10px] px-2 py-1 rounded-full">
                   참고 코디 이미지
                 </span>

@@ -90,7 +90,7 @@ const LYRA_SYSTEM_PROMPT = `
       "point_items": ["아이템1: 구체적 색상+종류", "아이템2: 구체적 색상+종류", "아이템3: 구체적 색상+종류"],
       "wow_reason": "퍼스널 컬러 포인트 활용 근거 + LYRA 위트"
     },
-    "imagen_prompt": "A photorealistic full-body head-to-toe fashion editorial shot of a [male/female] Korean model. The entire body must be visible from head to shoes — do not crop feet or shoes. Hair: [style_name]. Outfit: [fashion items including shoes with specific color and style]. Accessories: [point_items]. Personal color: [personal_color] tone. Location: [TPO-appropriate background]. Natural studio lighting, high-end fashion magazine style. Shoes and socks/hosiery must be clearly visible at the bottom of the frame."
+    "imagen_prompt": "Full-body lookbook photograph of a [male/female] Korean model, head to toe, shoes on the ground fully visible. Outfit: [fashion items — describe each piece including exact shoe color and style]. Hair: [style_name]. Personal color: [personal_color] tone. Setting: [TPO-appropriate background]. The frame must include the floor so shoes are completely shown — no cropping at ankles."
   }
 }
 `.trim();
@@ -296,8 +296,10 @@ export const generateOutfitImage = onRequest(
     // 전신 사진 없거나 합성 실패 시 → 랜덤 모델 이미지 생성
     const imageDataUrl = await generateImageFromText(
       geminiApiKey.value(),
-      `Generate a high-quality fashion editorial photograph. ${prompt} ` +
-      `IMPORTANT: Show the complete full-body from head to toe. Shoes must be fully visible at the bottom of the frame. Do not crop ankles or feet. Use a vertical portrait framing (3:4 ratio) with enough space to show the entire outfit including footwear.`
+      `Fashion lookbook photograph, full-body shot. ${prompt} ` +
+      `Camera framing: wide enough to show the model from the top of the head all the way down to the floor, including shoes completely. ` +
+      `The shoes must be the lowest element in the frame with floor/ground visible beneath them. ` +
+      `Do NOT cut off at knees, thighs, waist, or ankles. Portrait orientation.`
     );
     res.json({ imageDataUrl, synthesized: false });
   }
