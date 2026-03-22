@@ -311,6 +311,8 @@ export default function App() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [bodyPreviewUrl, setBodyPreviewUrl] = useState<string | null>(null);
   const [bodySelectedFile, setBodySelectedFile] = useState<File | null>(null);
+  const [showPhotoGuide, setShowPhotoGuide] = useState(false);
+  const [correctedPersonalColor, setCorrectedPersonalColor] = useState<string | null>(null);
   const [selectedStyles, setSelectedStyles] = useState<Set<string>>(new Set());
   const [scenarioIndex, setScenarioIndex] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -359,6 +361,7 @@ export default function App() {
     setSelectedFile(null);
     setBodyPreviewUrl(null);
     setBodySelectedFile(null);
+    setCorrectedPersonalColor(null);
     resetImages();
   }
 
@@ -441,7 +444,7 @@ export default function App() {
         imageBase64,
         mimeType,
         scenario: { category: scenario.category, sub_category: scenario.sub_category },
-        userProfile: { gender },
+        userProfile: { gender, personal_color: correctedPersonalColor ?? undefined },
         fashionStyles,
       };
 
@@ -552,6 +555,40 @@ export default function App() {
           <div className="bg-gray-50 rounded-xl p-3 text-xs text-gray-500">
             <p>💡 <span className="font-medium text-gray-700">두 사진을 모두 업로드</span>하면 퍼스널 컬러·얼굴형·체형을 함께 분석하여 가장 정확한 코디를 추천합니다.</p>
           </div>
+
+          {/* 올바른 사진 가이드 */}
+          <div className="border border-gray-100 rounded-xl overflow-hidden">
+            <button
+              onClick={() => setShowPhotoGuide((v) => !v)}
+              className="w-full flex items-center justify-between px-4 py-3 text-xs font-semibold text-gray-500 hover:bg-gray-50 transition-colors"
+            >
+              <span>📷 더 정확한 퍼스널 컬러 분석을 위한 사진 가이드</span>
+              <span className="text-gray-300">{showPhotoGuide ? "▲" : "▼"}</span>
+            </button>
+            {showPhotoGuide && (
+              <div className="px-4 pb-4 space-y-2 text-xs text-gray-500 border-t border-gray-100">
+                <p className="pt-3 text-gray-400">사진 환경에 따라 퍼스널 컬러 분석 결과가 달라질 수 있습니다. 아래 조건을 지키면 정확도가 높아집니다.</p>
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <div className="bg-green-50 rounded-lg p-2.5 space-y-1">
+                    <p className="font-semibold text-green-700">✅ 이렇게 찍어주세요</p>
+                    <p>• 창가 자연광 앞에서</p>
+                    <p>• 필터·보정 없이</p>
+                    <p>• 정면, 그림자 없이</p>
+                    <p>• 민낯 또는 가벼운 베이스</p>
+                    <p>• 흰색·회색 배경 권장</p>
+                  </div>
+                  <div className="bg-red-50 rounded-lg p-2.5 space-y-1">
+                    <p className="font-semibold text-red-600">❌ 피해주세요</p>
+                    <p>• 형광등·노란 조명 아래</p>
+                    <p>• 강한 필터·색보정</p>
+                    <p>• 역광·그림자</p>
+                    <p>• 진한 색조 화장</p>
+                    <p>• 썬탠 직후 사진</p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* ③ 패션 스타일 취향 선택 */}
@@ -652,13 +689,16 @@ export default function App() {
         {result && (
           <div className="space-y-5 pt-2">
             {/* 퍼스널 분석 리포트 */}
-            <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm space-y-2">
+            <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm space-y-3">
               <SectionHeader icon="🔍" title="퍼스널 분석 리포트" accent="text-gray-800" />
               <div className="flex flex-wrap gap-x-6 gap-y-1.5">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold text-gray-400">퍼스널 컬러</span>
                   <span className="font-semibold text-gray-900 text-sm">
-                    {result.analysis.personal_color}
+                    {correctedPersonalColor ?? result.analysis.personal_color}
+                    {correctedPersonalColor && correctedPersonalColor !== result.analysis.personal_color && (
+                      <span className="ml-1.5 text-[10px] font-normal text-blue-500">(직접 선택)</span>
+                    )}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -669,6 +709,42 @@ export default function App() {
                 </div>
               </div>
               <p className="text-sm text-gray-500 italic">{result.analysis.personal_color_desc}</p>
+
+              {/* 퍼스널 컬러 직접 수정 */}
+              <div className="border-t border-gray-100 pt-3 space-y-2">
+                <p className="text-xs text-gray-400">결과가 다르게 느껴지시면 직접 선택해 주세요. 선택한 컬러로 재분석됩니다.</p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(["봄 웜", "여름 쿨", "가을 웜", "겨울 쿨"] as const).map((color) => {
+                    const active = (correctedPersonalColor ?? result.analysis.personal_color) === color;
+                    const colorMap: Record<string, string> = {
+                      "봄 웜": "bg-orange-100 border-orange-300 text-orange-700",
+                      "여름 쿨": "bg-blue-100 border-blue-300 text-blue-700",
+                      "가을 웜": "bg-amber-100 border-amber-400 text-amber-800",
+                      "겨울 쿨": "bg-slate-100 border-slate-400 text-slate-700",
+                    };
+                    return (
+                      <button
+                        key={color}
+                        onClick={() => setCorrectedPersonalColor(color)}
+                        className={`px-3 py-2 rounded-xl border-2 text-xs font-semibold transition-all duration-150
+                          ${active ? colorMap[color] + " shadow-sm" : "bg-gray-50 border-gray-200 text-gray-400 hover:border-gray-300"}`}
+                      >
+                        {active ? "✓ " : ""}{color}
+                      </button>
+                    );
+                  })}
+                </div>
+                {correctedPersonalColor && correctedPersonalColor !== result.analysis.personal_color && (
+                  <button
+                    onClick={handleAnalyze}
+                    disabled={loading}
+                    className={`w-full py-2.5 rounded-xl text-sm font-bold text-white transition-all ${theme.bg} ${theme.bgHover} disabled:opacity-40`}
+                  >
+                    {loading ? "재분석 중..." : `✦ '${correctedPersonalColor}'로 재분석`}
+                  </button>
+                )}
+              </div>
+
               <div className="text-sm text-gray-600 space-y-1 pt-2 border-t border-gray-100">
                 <p>✨ {result.analysis.grooming_beauty_tips.primary}</p>
                 <p>✨ {result.analysis.grooming_beauty_tips.secondary}</p>
