@@ -16,6 +16,7 @@ import { auth, db } from "./lib/firebase";
 import { signInWithGoogle, signOutUser } from "./lib/auth";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
+import { saveAnalysis, loadAnalysisHistory, type AnalysisRecord } from "./lib/history";
 
 const DAILY_LIMIT = 5;
 
@@ -518,6 +519,12 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [result, setResult] = useState<LyraSuccessResponse | null>(null);
 
+  // ── 히스토리 상태 ──
+  const [showHistory, setShowHistory] = useState(false);
+  const [historyList, setHistoryList] = useState<AnalysisRecord[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [selectedRecord, setSelectedRecord] = useState<AnalysisRecord | null>(null);
+
   // 섹션별 독립 이미지 상태
   const [hairImageUrl, setHairImageUrl] = useState<string | null>(null);
   const [hairImageLoading, setHairImageLoading] = useState(false);
@@ -533,6 +540,21 @@ export default function App() {
   function showToast(msg: string) {
     setToast(msg);
     setTimeout(() => setToast(null), 3000);
+  }
+
+  async function openHistory() {
+    if (!user) { showToast("로그인이 필요합니다."); return; }
+    setShowHistory(true);
+    setSelectedRecord(null);
+    setHistoryLoading(true);
+    try {
+      const records = await loadAnalysisHistory(user.uid);
+      setHistoryList(records);
+    } catch (e) {
+      console.error("[history] 불러오기 실패:", e);
+    } finally {
+      setHistoryLoading(false);
+    }
   }
 
   function toggleStyle(id: string) {
@@ -673,6 +695,14 @@ export default function App() {
       setResult(response);
       setTodayCount((c) => c + 1);
 
+      // Firestore에 분석 기록 저장 (비동기, UI 블로킹 없음)
+      saveAnalysis(user.uid, {
+        gender: gender ?? "남성",
+        scenarioLabel: SCENARIOS[scenarioIndex].label,
+        analysis: response.analysis,
+        recommendations: response.recommendations,
+      }).catch((e) => console.warn("[history] 저장 실패:", e));
+
       // 이미지 생성은 분석 완료 후 병렬 실행 (UI 블로킹 없음)
       launchImageGenerations(response, imageBase64, mimeType);
     } catch (err) {
@@ -695,6 +725,18 @@ export default function App() {
             LYRA
           </h1>
           <p className="text-gray-400 text-sm">AI 이미지 컨설턴트 — 3-레이어 스타일 분석</p>
+
+          {/* 기록 버튼 (로그인 시만 표시) */}
+          {!authLoading && user && (
+            <div className="absolute top-0 left-0">
+              <button
+                onClick={openHistory}
+                className="flex items-center gap-1 text-xs text-gray-400 hover:text-gray-700 border border-gray-200 rounded-lg px-2 py-1 bg-white transition-colors"
+              >
+                🕐 기록
+              </button>
+            </div>
+          )}
 
           {/* 로그인 영역 */}
           <div className="absolute top-0 right-0">
@@ -953,6 +995,117 @@ export default function App() {
             `✦ AI 분석 시작 (오늘 ${DAILY_LIMIT - todayCount}회 남음)`
           )}
         </button>
+
+        {/* ─── 히스토리 패널 ─── */}
+        {showHistory && (
+          <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+              <p className="font-bold text-gray-800 text-sm">🕐 내 분석 기록</p>
+              <button
+                onClick={() => { setShowHistory(false); setSelectedRecord(null); }}
+                className="text-gray-400 hover:text-gray-600 text-lg leading-none"
+              >
+                ✕
+              </button>
+            </div>
+
+            {historyLoading ? (
+              <div className="py-12 text-center text-gray-400 text-sm animate-pulse">불러오는 중...</div>
+            ) : historyList.length === 0 ? (
+              <div className="py-12 text-center text-gray-400 text-sm">
+                <p className="text-3xl mb-2">📭</p>
+                <p>아직 분석 기록이 없습니다.</p>
+              </div>
+            ) : selectedRecord ? (
+              /* 선택된 기록 상세 보기 */
+              <div className="p-5 space-y-4">
+                <button
+                  onClick={() => setSelectedRecord(null)}
+                  className="text-xs text-gray-400 hover:text-gray-600 flex items-center gap-1"
+                >
+                  ← 목록으로
+                </button>
+                <div className="space-y-1">
+                  <p className="text-xs text-gray-400">
+                    {selectedRecord.createdAt.toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                  </p>
+                  <p className="font-semibold text-gray-800 text-sm">{selectedRecord.scenarioLabel} · {selectedRecord.gender}</p>
+                </div>
+                {/* 분석 결과 */}
+                <div className="bg-gray-50 rounded-xl p-4 space-y-2 text-sm">
+                  <div className="flex gap-4">
+                    <span className="text-gray-400 text-xs">퍼스널 컬러</span>
+                    <span className="font-semibold text-gray-800">{selectedRecord.analysis.personal_color}</span>
+                    <span className="text-gray-400 text-xs">얼굴형</span>
+                    <span className="font-semibold text-gray-800">{selectedRecord.analysis.face_shape}</span>
+                  </div>
+                  <p className="text-gray-500 italic text-xs">{selectedRecord.analysis.personal_color_desc}</p>
+                </div>
+                {/* 인트로 */}
+                <div className={`${theme.bgLight} border ${theme.border} rounded-xl p-3 text-sm ${theme.textDark}`}>
+                  <span className="font-bold">LYRA: </span>{selectedRecord.recommendations.lyra_intro}
+                </div>
+                {/* 헤어 */}
+                <div className="border border-amber-100 bg-amber-50 rounded-xl p-4 space-y-2">
+                  <p className="text-xs font-semibold text-amber-600">✂️ 헤어스타일 레이어</p>
+                  <p className="font-semibold text-gray-900 text-sm">{selectedRecord.recommendations.hair.style_name}</p>
+                  <p className="text-xs text-gray-600">{selectedRecord.recommendations.hair.action_plan}</p>
+                  <p className="text-xs text-amber-700 italic">{selectedRecord.recommendations.hair.wow_reason}</p>
+                </div>
+                {/* 패션 */}
+                <div className="border border-gray-100 bg-gray-50 rounded-xl p-4 space-y-2">
+                  <p className="text-xs font-semibold text-gray-600">{theme.fashionIcon} 메인 패션 레이어</p>
+                  <p className="font-semibold text-gray-900 text-sm">{selectedRecord.recommendations.fashion.style_name}</p>
+                  <ul className="space-y-1">
+                    {selectedRecord.recommendations.fashion.items.map((item, i) => (
+                      <li key={i} className="text-xs text-gray-600 flex gap-2">
+                        <span className="text-gray-300">•</span><span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-xs text-purple-600 italic">{selectedRecord.recommendations.fashion.wow_reason}</p>
+                </div>
+                {/* 아이템 */}
+                <div className="border border-emerald-100 bg-emerald-50 rounded-xl p-4 space-y-2">
+                  <p className="text-xs font-semibold text-emerald-600">💎 포인트 아이템 레이어</p>
+                  <ul className="space-y-1">
+                    {selectedRecord.recommendations.items.point_items.map((item, i) => (
+                      <li key={i} className="text-xs text-gray-600 flex gap-2">
+                        <span className="text-emerald-400">•</span><span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-xs text-emerald-700 italic">{selectedRecord.recommendations.items.wow_reason}</p>
+                </div>
+              </div>
+            ) : (
+              /* 기록 목록 */
+              <div className="divide-y divide-gray-50">
+                {historyList.map((record) => (
+                  <button
+                    key={record.id}
+                    onClick={() => setSelectedRecord(record)}
+                    className="w-full flex items-start gap-3 px-5 py-4 text-left hover:bg-gray-50 transition-colors"
+                  >
+                    <div className="mt-0.5 text-lg shrink-0">
+                      {record.gender === "여성" ? "👗" : "👔"}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-gray-800 leading-tight">
+                        {record.analysis.personal_color} · {record.analysis.face_shape}
+                      </p>
+                      <p className="text-xs text-gray-500 mt-0.5">{record.scenarioLabel}</p>
+                      <p className="text-xs text-gray-400 mt-0.5">
+                        {record.createdAt.toLocaleDateString("ko-KR", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                      </p>
+                    </div>
+                    <span className="text-gray-300 shrink-0 mt-1">›</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* 에러 */}
         {error && (
