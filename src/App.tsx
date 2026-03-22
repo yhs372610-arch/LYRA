@@ -286,6 +286,146 @@ function ItemsCard({
 }
 
 // ------------------------------------------------------------
+// 퍼스널 컬러 자가진단 퀴즈
+// ------------------------------------------------------------
+const MAIN_QUESTIONS = [
+  {
+    q: "손목 안쪽 혈관이 어떤 색인가요?",
+    hint: "손목을 뒤집어 혈관 색을 자세히 확인해 주세요",
+    warm: { label: "초록빛", emoji: "🟢" },
+    cool: { label: "파란·보라빛", emoji: "🔵" },
+  },
+  {
+    q: "금·은 액세서리 중 더 잘 어울리는 건?",
+    hint: "얼굴 옆에 대거나 착용해 비교해 보세요",
+    warm: { label: "골드가 잘 어울려요", emoji: "✨" },
+    cool: { label: "실버가 잘 어울려요", emoji: "💎" },
+  },
+  {
+    q: "햇볕에 오래 있으면?",
+    hint: "여름 야외 활동 후를 떠올려 보세요",
+    warm: { label: "갈색으로 잘 탄다", emoji: "🤎" },
+    cool: { label: "빨갛게 타거나 잘 안 탄다", emoji: "❤️" },
+  },
+];
+
+const SUB_QUESTIONS = {
+  warm: {
+    q: "피부 톤이 어떤 느낌인가요?",
+    hint: "평소 피부 베이스 톤을 생각해 보세요",
+    options: [
+      { label: "밝고 투명한 복숭아·살구빛", emoji: "🍑", result: "봄 웜" },
+      { label: "깊고 풍부한 황금·올리브빛", emoji: "🍂", result: "가을 웜" },
+    ],
+  },
+  cool: {
+    q: "피부 인상이 어떤 편인가요?",
+    hint: "전체적인 피부 이미지를 떠올려 보세요",
+    options: [
+      { label: "밝고 부드러운 핑크·라벤더빛", emoji: "🌸", result: "여름 쿨" },
+      { label: "차갑고 선명한 강한 대비", emoji: "❄️", result: "겨울 쿨" },
+    ],
+  },
+};
+
+function PersonalColorQuiz({
+  onComplete,
+  onClose,
+}: {
+  onComplete: (color: string) => void;
+  onClose: () => void;
+}) {
+  const [step, setStep] = useState(0);
+  const [scores, setScores] = useState({ warm: 0, cool: 0 });
+
+  function handleMain(type: "warm" | "cool") {
+    const next = { ...scores, [type]: scores[type] + 1 };
+    setScores(next);
+    setStep(step + 1);
+  }
+
+  function handleSub(result: string) {
+    onComplete(result);
+  }
+
+  const progress = Math.round(((step) / 4) * 100);
+
+  return (
+    <div className="border border-blue-100 bg-blue-50 rounded-2xl p-4 space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-semibold text-blue-600">퍼스널 컬러 자가진단</p>
+        <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-sm">✕</button>
+      </div>
+
+      {/* 진행 바 */}
+      <div className="w-full bg-blue-100 rounded-full h-1.5">
+        <div
+          className="bg-blue-400 h-1.5 rounded-full transition-all duration-300"
+          style={{ width: `${progress}%` }}
+        />
+      </div>
+      <p className="text-[10px] text-blue-400 text-right -mt-2">{step} / 4</p>
+
+      {step < 3 ? (
+        /* 1~3번 질문: 웜/쿨 판정 */
+        <div className="space-y-3">
+          <div>
+            <p className="font-semibold text-gray-800 text-sm">{MAIN_QUESTIONS[step].q}</p>
+            <p className="text-xs text-gray-400 mt-0.5">{MAIN_QUESTIONS[step].hint}</p>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={() => handleMain("warm")}
+              className="flex flex-col items-center gap-1 bg-white border-2 border-gray-200 rounded-xl py-3 hover:border-orange-300 hover:bg-orange-50 transition-colors"
+            >
+              <span className="text-2xl">{MAIN_QUESTIONS[step].warm.emoji}</span>
+              <span className="text-xs font-medium text-gray-700">{MAIN_QUESTIONS[step].warm.label}</span>
+            </button>
+            <button
+              onClick={() => handleMain("cool")}
+              className="flex flex-col items-center gap-1 bg-white border-2 border-gray-200 rounded-xl py-3 hover:border-blue-300 hover:bg-blue-50 transition-colors"
+            >
+              <span className="text-2xl">{MAIN_QUESTIONS[step].cool.emoji}</span>
+              <span className="text-xs font-medium text-gray-700">{MAIN_QUESTIONS[step].cool.label}</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        /* 4번 질문: 봄/가을 또는 여름/겨울 세분화 */
+        (() => {
+          const toneType = scores.warm >= scores.cool ? "warm" : "cool";
+          const sub = SUB_QUESTIONS[toneType];
+          return (
+            <div className="space-y-3">
+              <div>
+                <p className="text-xs font-semibold text-center mb-1">
+                  {toneType === "warm" ? "☀️ 웜톤으로 나타났어요! 조금 더 확인해 볼게요." : "❄️ 쿨톤으로 나타났어요! 조금 더 확인해 볼게요."}
+                </p>
+                <p className="font-semibold text-gray-800 text-sm">{sub.q}</p>
+                <p className="text-xs text-gray-400 mt-0.5">{sub.hint}</p>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {sub.options.map((opt) => (
+                  <button
+                    key={opt.result}
+                    onClick={() => handleSub(opt.result)}
+                    className="flex flex-col items-center gap-1 bg-white border-2 border-gray-200 rounded-xl py-3 hover:border-purple-300 hover:bg-purple-50 transition-colors"
+                  >
+                    <span className="text-2xl">{opt.emoji}</span>
+                    <span className="text-xs font-medium text-gray-700 text-center leading-tight px-1">{opt.label}</span>
+                    <span className="text-[10px] font-semibold text-purple-500">{opt.result}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })()
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------
 // Toast
 // ------------------------------------------------------------
 function Toast({ message, onClose }: { message: string; onClose: () => void }) {
@@ -313,6 +453,7 @@ export default function App() {
   const [bodySelectedFile, setBodySelectedFile] = useState<File | null>(null);
   const [showPhotoGuide, setShowPhotoGuide] = useState(false);
   const [correctedPersonalColor, setCorrectedPersonalColor] = useState<string | null>(null);
+  const [showQuiz, setShowQuiz] = useState(false);
   const [selectedStyles, setSelectedStyles] = useState<Set<string>>(new Set());
   const [scenarioIndex, setScenarioIndex] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -362,6 +503,7 @@ export default function App() {
     setBodyPreviewUrl(null);
     setBodySelectedFile(null);
     setCorrectedPersonalColor(null);
+    setShowQuiz(false);
     resetImages();
   }
 
@@ -712,7 +854,27 @@ export default function App() {
 
               {/* 퍼스널 컬러 직접 수정 */}
               <div className="border-t border-gray-100 pt-3 space-y-2">
-                <p className="text-xs text-gray-400">결과가 다르게 느껴지시면 직접 선택해 주세요. 선택한 컬러로 재분석됩니다.</p>
+                <div className="flex items-center justify-between">
+                  <p className="text-xs text-gray-400">결과가 다르게 느껴지시면 직접 선택해 주세요.</p>
+                  <button
+                    onClick={() => setShowQuiz((v) => !v)}
+                    className="text-[11px] text-blue-500 hover:text-blue-700 font-medium shrink-0 ml-2"
+                  >
+                    {showQuiz ? "닫기" : "🔍 잘 모르겠어요"}
+                  </button>
+                </div>
+
+                {/* 자가진단 퀴즈 */}
+                {showQuiz && (
+                  <PersonalColorQuiz
+                    onComplete={(color) => {
+                      setCorrectedPersonalColor(color);
+                      setShowQuiz(false);
+                    }}
+                    onClose={() => setShowQuiz(false)}
+                  />
+                )}
+
                 <div className="grid grid-cols-2 gap-1.5">
                   {(["봄 웜", "여름 쿨", "가을 웜", "겨울 쿨"] as const).map((color) => {
                     const active = (correctedPersonalColor ?? result.analysis.personal_color) === color;
