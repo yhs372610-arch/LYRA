@@ -14,8 +14,15 @@ export async function generateHairStyleImage(
   return res;
 }
 
-export async function generateOutfitImageVertexAI(prompt: string): Promise<string | null> {
-  const res = await post<{ imageDataUrl: string | null }>("generateOutfitImage", { prompt });
+export async function generateOutfitImageVertexAI(
+  prompt: string,
+  bodyImageBase64?: string,
+  bodyMimeType?: string,
+): Promise<string | null> {
+  const res = await post<{ imageDataUrl: string | null }>("generateOutfitImage", {
+    prompt,
+    ...(bodyImageBase64 && bodyMimeType ? { bodyImageBase64, bodyMimeType } : {}),
+  });
   return res.imageDataUrl;
 }
 

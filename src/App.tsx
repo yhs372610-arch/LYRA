@@ -585,9 +585,14 @@ export default function App() {
       })
       .finally(() => setHairImageLoading(false));
 
-    // 2) 코디 이미지
+    // 2) 코디 이미지 (전신 사진 있으면 합성, 없으면 랜덤 모델)
     setOutfitImageLoading(true);
-    generateOutfitImageVertexAI(imagen_prompt)
+    const outfitPromise = bodySelectedFile
+      ? fileToBase64(bodySelectedFile).then((bodyBase64) =>
+          generateOutfitImageVertexAI(imagen_prompt, bodyBase64, bodySelectedFile.type)
+        )
+      : generateOutfitImageVertexAI(imagen_prompt);
+    outfitPromise
       .then((url) => { if (url) setOutfitImageUrl(url); })
       .finally(() => setOutfitImageLoading(false));
 

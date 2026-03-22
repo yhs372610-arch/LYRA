@@ -210,10 +210,37 @@ exports.generateOutfitImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], 
         res.status(405).send("Method Not Allowed");
         return;
     }
-    const { prompt } = req.body;
+    const { prompt, bodyImageBase64, bodyMimeType } = req.body;
+    // 전신 사진이 있으면 → 사용자 사진에 패션 합성
+    if (bodyImageBase64 && bodyMimeType) {
+        const editInstruction = `Apply the following outfit to this person's full-body photo: ${prompt}. ` +
+            `Change the clothing to match the described outfit exactly. ` +
+            `Keep the person's face, body proportions, pose, and background unchanged. ` +
+            `Show the complete outfit from head to toe including shoes. ` +
+            `Only modify the clothing and accessories.`;
+        const editRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${geminiApiKey.value()}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                contents: [{ role: "user", parts: [
+                            { inlineData: { mimeType: bodyMimeType, data: bodyImageBase64 } },
+                            { text: editInstruction },
+                        ] }],
+                generationConfig: { responseModalities: ["IMAGE"] },
+            }),
+        });
+        const editData = await editRes.json();
+        const editPart = editData.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+        if (editRes.ok && !editData.error && editPart?.inlineData) {
+            res.json({ imageDataUrl: `data:${editPart.inlineData.mimeType};base64,${editPart.inlineData.data}`, synthesized: true });
+            return;
+        }
+        console.warn("[generateOutfitImage] 전신 합성 실패, 랜덤 모델로 폴백:", editData.error?.message);
+    }
+    // 전신 사진 없거나 합성 실패 시 → 랜덤 모델 이미지 생성
     const imageDataUrl = await generateImageFromText(geminiApiKey.value(), `Generate a high-quality fashion editorial photograph. ${prompt} ` +
         `IMPORTANT: Show the complete full-body from head to toe. Shoes must be fully visible at the bottom of the frame. Do not crop ankles or feet. Use a vertical portrait framing (3:4 ratio) with enough space to show the entire outfit including footwear.`);
-    res.json({ imageDataUrl });
+    res.json({ imageDataUrl, synthesized: false });
 });
 // ============================================================
 // 4. 아이템 이미지 생성
