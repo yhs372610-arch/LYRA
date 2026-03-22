@@ -509,6 +509,11 @@ export default function App() {
               onChange={handleFileChange}
             />
           </div>
+          <div className="bg-gray-50 rounded-xl p-3 space-y-1.5 text-xs text-gray-500">
+            <p className="font-semibold text-gray-600">📌 사진 업로드 팁</p>
+            <p>• <span className="font-medium text-gray-700">얼굴 사진 / 상반신 사진</span> → 퍼스널 컬러·얼굴형 분석 + 헤어 합성 이미지 제공. 단, 체형 정보가 없어 패션 이미지는 AI가 임의 생성합니다.</p>
+            <p>• <span className="font-medium text-gray-700">전신 사진</span> → 체형까지 분석하여 나에게 딱 맞는 패션 코디 추천 및 이미지 생성이 가능합니다.</p>
+          </div>
         </div>
 
         {/* ③ 패션 스타일 취향 선택 */}
