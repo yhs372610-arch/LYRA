@@ -4,6 +4,38 @@ exports.generateItemImageFn = exports.generateOutfitImage = exports.generateHair
 const https_1 = require("firebase-functions/v2/https");
 const params_1 = require("firebase-functions/params");
 const generative_ai_1 = require("@google/generative-ai");
+const admin = require("firebase-admin");
+admin.initializeApp();
+const db = admin.firestore();
+const DAILY_LIMIT = 5;
+function getTodayKST() {
+    // UTC+9 기준 날짜 (한국 시간)
+    const now = new Date();
+    const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+    return kst.toISOString().slice(0, 10);
+}
+async function verifyAndCheckLimit(authHeader) {
+    if (!authHeader?.startsWith("Bearer "))
+        return null;
+    const token = authHeader.slice(7);
+    try {
+        const decoded = await admin.auth().verifyIdToken(token);
+        const uid = decoded.uid;
+        const date = getTodayKST();
+        const ref = db.doc(`users/${uid}/usage/${date}`);
+        const snap = await ref.get();
+        const todayCount = snap.exists ? (snap.data()?.count ?? 0) : 0;
+        return { uid, todayCount };
+    }
+    catch {
+        return null;
+    }
+}
+async function incrementUsage(uid) {
+    const date = getTodayKST();
+    const ref = db.doc(`users/${uid}/usage/${date}`);
+    await ref.set({ count: admin.firestore.FieldValue.increment(1) }, { merge: true });
+}
 const geminiApiKey = (0, params_1.defineSecret)("GEMINI_API_KEY");
 // ============================================================
 // LYRA 시스템 프롬프트
@@ -126,6 +158,18 @@ exports.analyzeStyle = (0, https_1.onRequest)({ secrets: [geminiApiKey], region:
         res.status(405).send("Method Not Allowed");
         return;
     }
+    // ── 인증 + 사용량 확인 ──
+    const authResult = await verifyAndCheckLimit(req.headers.authorization);
+    if (!authResult) {
+        res.status(401).json({ error_message: "로그인이 필요합니다. Google 계정으로 로그인해 주세요." });
+        return;
+    }
+    if (authResult.todayCount >= DAILY_LIMIT) {
+        res.status(429).json({
+            error_message: `오늘 무료 분석 횟수(${DAILY_LIMIT}회)를 모두 사용했습니다. 내일 다시 시도해 주세요.`,
+        });
+        return;
+    }
     const { imageBase64, mimeType, bodyImageBase64, bodyMimeType, scenario, userProfile, fashionStyles } = req.body;
     const client = new generative_ai_1.GoogleGenerativeAI(geminiApiKey.value());
     const model = client.getGenerativeModel({
@@ -163,7 +207,9 @@ exports.analyzeStyle = (0, https_1.onRequest)({ secrets: [geminiApiKey], region:
         res.status(400).json(parsed);
         return;
     }
-    res.json(parsed);
+    // 분석 성공 → 사용량 +1
+    await incrementUsage(authResult.uid);
+    res.json({ ...parsed, remainingToday: DAILY_LIMIT - authResult.todayCount - 1 });
 });
 // ============================================================
 // 2. 헤어 스타일 이미지 합성 (사용자 사진 기반 편집 → 실패 시 참고 이미지)

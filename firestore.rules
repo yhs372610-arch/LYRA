@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 사용자는 자신의 사용량 데이터만 읽기 가능 (쓰기는 Cloud Function만)
+    match /users/{uid}/usage/{date} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+    // 그 외 모든 접근 차단
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
