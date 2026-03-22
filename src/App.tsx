@@ -1,0 +1,669 @@
+import { useRef, useState } from "react";
+import { analyzeStyleImage } from "./lib/gemini";
+import {
+  generateOutfitImageVertexAI,
+  generateHairStyleImage,
+  generateItemImage,
+} from "./lib/vertexai";
+import type {
+  LyraSuccessResponse,
+  LyraHair,
+  LyraFashion,
+  LyraItems,
+  AnalyzeParams,
+} from "./types/gemini";
+
+// ------------------------------------------------------------
+// 시나리오 목록
+// ------------------------------------------------------------
+const SCENARIOS: { label: string; category: string; sub_category: string }[] = [
+  { label: "출근 — 레벨 1 (보수적)", category: "출근", sub_category: "레벨 1 (보수적)" },
+  { label: "출근 — 레벨 2 (세미 보수)", category: "출근", sub_category: "레벨 2 (세미 보수)" },
+  { label: "출근 — 레벨 3 (자율적)", category: "출근", sub_category: "레벨 3 (자율적)" },
+  { label: "출근 — 중요 미팅/발표", category: "출근", sub_category: "중요 미팅" },
+  { label: "소개팅 — 첫 만남 (카페)", category: "소개팅", sub_category: "첫 만남" },
+  { label: "소개팅 — 재회", category: "소개팅", sub_category: "재회" },
+];
+
+// ------------------------------------------------------------
+// 패션 스타일 취향 목록 (성별별)
+// ------------------------------------------------------------
+const FASHION_STYLES: Record<
+  "남성" | "여성",
+  { id: string; label: string; emoji: string; desc: string }[]
+> = {
+  남성: [
+    { id: "minimal",          label: "미니멀",        emoji: "🤍", desc: "심플·클린라인" },
+    { id: "casual",           label: "캐주얼",        emoji: "👟", desc: "편안·자연스러운" },
+    { id: "americasual",      label: "아메카지",      emoji: "🧢", desc: "미국식 빈티지 캐주얼" },
+    { id: "street",           label: "스트릿",        emoji: "🔥", desc: "트렌디·그래픽" },
+    { id: "business_casual",  label: "비즈니스 캐주얼", emoji: "💼", desc: "세련된 오피스룩" },
+    { id: "cleanfit",         label: "클린핏",        emoji: "✨", desc: "타이트·정갈한 라인" },
+    { id: "workwear",         label: "워크웨어",      emoji: "🛠️", desc: "실용적·유틸리티" },
+    { id: "sporty",           label: "스포티",        emoji: "⚡", desc: "액티브·아스레저" },
+  ],
+  여성: [
+    { id: "minimal",   label: "미니멀",   emoji: "🤍", desc: "심플·모던" },
+    { id: "feminine",  label: "페미닌",   emoji: "🌸", desc: "우아·여성스러운" },
+    { id: "casual",    label: "캐주얼",   emoji: "👟", desc: "편안·자연스러운" },
+    { id: "street",    label: "스트릿",   emoji: "🔥", desc: "트렌디·개성있는" },
+    { id: "romantic",  label: "로맨틱",   emoji: "🌹", desc: "달콤·사랑스러운" },
+    { id: "vintage",   label: "빈티지",   emoji: "📷", desc: "레트로·클래식" },
+    { id: "chic",      label: "시크",     emoji: "🖤", desc: "도회적·세련된" },
+    { id: "girlish",   label: "걸리시",   emoji: "🎀", desc: "큐트·발랄한" },
+  ],
+};
+
+// ------------------------------------------------------------
+// 성별 테마
+// ------------------------------------------------------------
+const GENDER_THEME = {
+  남성: {
+    bg: "bg-blue-600", bgHover: "hover:bg-blue-700",
+    bgLight: "bg-blue-50", border: "border-blue-200",
+    text: "text-blue-600", textDark: "text-blue-800",
+    ring: "focus:ring-blue-400",
+    selectedBtn: "bg-blue-600 text-white border-blue-600",
+    styleChip: "bg-blue-600 text-white border-blue-600",
+    uploadHover: "hover:border-blue-400",
+    fashionIcon: "👔",
+  },
+  여성: {
+    bg: "bg-rose-500", bgHover: "hover:bg-rose-600",
+    bgLight: "bg-rose-50", border: "border-rose-200",
+    text: "text-rose-500", textDark: "text-rose-800",
+    ring: "focus:ring-rose-400",
+    selectedBtn: "bg-rose-500 text-white border-rose-500",
+    styleChip: "bg-rose-500 text-white border-rose-500",
+    uploadHover: "hover:border-rose-400",
+    fashionIcon: "👗",
+  },
+} as const;
+
+const DEFAULT_THEME = GENDER_THEME["남성"];
+
+// ------------------------------------------------------------
+// 유틸
+// ------------------------------------------------------------
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve((reader.result as string).split(",")[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+// ------------------------------------------------------------
+// 공통 스켈레톤
+// ------------------------------------------------------------
+function ImageSkeleton({
+  aspectRatio = "aspect-[3/4]",
+  message = "이미지 생성 중...",
+}: {
+  aspectRatio?: string;
+  message?: string;
+}) {
+  return (
+    <div
+      className={`w-full ${aspectRatio} bg-gray-100 animate-pulse rounded-xl flex items-center justify-center`}
+    >
+      <p className="text-xs text-gray-400">{message}</p>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------
+// 섹션 헤더
+// ------------------------------------------------------------
+function SectionHeader({
+  icon,
+  title,
+  accent,
+  badge,
+}: {
+  icon: string;
+  title: string;
+  accent: string;
+  badge?: string;
+}) {
+  return (
+    <div className="flex items-center gap-2 mb-3">
+      <span className="text-xl">{icon}</span>
+      <h3 className={`font-bold text-base ${accent}`}>{title}</h3>
+      {badge && (
+        <span className="ml-auto text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">
+          {badge}
+        </span>
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------
+// 레이어 1 — 헤어 카드
+// ------------------------------------------------------------
+function HairCard({
+  hair,
+  imageUrl,
+  imageLoading,
+}: {
+  hair: LyraHair;
+  imageUrl: string | null;
+  imageLoading: boolean;
+}) {
+  return (
+    <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
+      {/* 헤어 합성 이미지 */}
+      {(imageLoading || imageUrl) && (
+        <div className="p-4 pb-0">
+          {imageLoading ? (
+            <ImageSkeleton aspectRatio="aspect-[4/5]" message="헤어 이미지 생성 중..." />
+          ) : (
+            imageUrl && (
+              <img
+                src={imageUrl}
+                alt="헤어스타일 이미지"
+                className="w-full rounded-xl object-cover"
+              />
+            )
+          )}
+        </div>
+      )}
+      <div className="p-5">
+        <SectionHeader icon="✂️" title="헤어스타일 레이어" accent="text-amber-600" badge="Layer 1" />
+        <p className="font-semibold text-gray-900 mb-1">{hair.style_name}</p>
+        <p className="text-sm text-gray-600 mb-3">{hair.action_plan}</p>
+        <p className="text-sm text-amber-700 italic bg-amber-50 rounded-xl px-3 py-2">
+          💡 {hair.wow_reason}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------
+// 레이어 2 — 패션 카드
+// ------------------------------------------------------------
+function FashionCard({
+  fashion,
+  fashionIcon,
+  imageUrl,
+  imageLoading,
+}: {
+  fashion: LyraFashion;
+  fashionIcon: string;
+  imageUrl: string | null;
+  imageLoading: boolean;
+}) {
+  return (
+    <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
+      {/* 코디 이미지 */}
+      {(imageLoading || imageUrl) && (
+        <div>
+          {imageLoading ? (
+            <div className="p-4 pb-0">
+              <ImageSkeleton aspectRatio="aspect-[3/4]" message="코디 이미지 생성 중..." />
+            </div>
+          ) : (
+            imageUrl && (
+              <img src={imageUrl} alt="코디 이미지" className="w-full object-cover max-h-[520px]" />
+            )
+          )}
+        </div>
+      )}
+      <div className="p-5">
+        <SectionHeader
+          icon={fashionIcon}
+          title="메인 패션 레이어"
+          accent="text-gray-700"
+          badge="Layer 2"
+        />
+        <p className="font-semibold text-gray-900 mb-3">{fashion.style_name}</p>
+        <ul className="space-y-1.5 mb-3">
+          {fashion.items.map((item, i) => (
+            <li key={i} className="text-sm text-gray-700 flex gap-2">
+              <span className="text-gray-300 mt-px">•</span>
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-sm text-purple-600 italic bg-purple-50 rounded-xl px-3 py-2">
+          ✨ {fashion.wow_reason}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------
+// 레이어 3 — 아이템 카드 (개별 이미지 그리드)
+// ------------------------------------------------------------
+function ItemsCard({
+  items,
+  itemImages,
+  itemImagesLoading,
+}: {
+  items: LyraItems;
+  itemImages: (string | null)[];
+  itemImagesLoading: boolean;
+}) {
+  return (
+    <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm">
+      <SectionHeader icon="💎" title="포인트 아이템 레이어" accent="text-emerald-600" badge="Layer 3" />
+
+      {/* 아이템 이미지 그리드 */}
+      <div className="grid grid-cols-3 gap-3 mb-4">
+        {items.point_items.map((item, i) => (
+          <div key={i} className="flex flex-col gap-1.5">
+            <div className="rounded-xl overflow-hidden bg-gray-50 border border-gray-100 aspect-square">
+              {itemImagesLoading ? (
+                <div className="w-full h-full flex items-center justify-center animate-pulse">
+                  <span className="text-gray-300 text-xs">생성 중</span>
+                </div>
+              ) : itemImages[i] ? (
+                <img
+                  src={itemImages[i]!}
+                  alt={item}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center">
+                  <span className="text-2xl">💎</span>
+                </div>
+              )}
+            </div>
+            <p className="text-[11px] text-gray-600 leading-tight text-center">{item}</p>
+          </div>
+        ))}
+      </div>
+
+      <p className="text-sm text-emerald-700 italic bg-emerald-50 rounded-xl px-3 py-2">
+        💡 {items.wow_reason}
+      </p>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------
+// Toast
+// ------------------------------------------------------------
+function Toast({ message, onClose }: { message: string; onClose: () => void }) {
+  return (
+    <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 bg-gray-900 text-white px-5 py-3 rounded-xl shadow-lg text-sm max-w-xs">
+      <span>⚠️ {message}</span>
+      <button onClick={onClose} className="text-gray-400 hover:text-white shrink-0">
+        ✕
+      </button>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------
+// App
+// ------------------------------------------------------------
+export default function App() {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [gender, setGender] = useState<"남성" | "여성" | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedStyles, setSelectedStyles] = useState<Set<string>>(new Set());
+  const [scenarioIndex, setScenarioIndex] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [result, setResult] = useState<LyraSuccessResponse | null>(null);
+
+  // 섹션별 독립 이미지 상태
+  const [hairImageUrl, setHairImageUrl] = useState<string | null>(null);
+  const [hairImageLoading, setHairImageLoading] = useState(false);
+  const [outfitImageUrl, setOutfitImageUrl] = useState<string | null>(null);
+  const [outfitImageLoading, setOutfitImageLoading] = useState(false);
+  const [itemImages, setItemImages] = useState<(string | null)[]>([]);
+  const [itemImagesLoading, setItemImagesLoading] = useState(false);
+
+  const theme = gender ? GENDER_THEME[gender] : DEFAULT_THEME;
+  const styleList = gender ? FASHION_STYLES[gender] : [];
+
+  function showToast(msg: string) {
+    setToast(msg);
+    setTimeout(() => setToast(null), 3000);
+  }
+
+  function toggleStyle(id: string) {
+    setSelectedStyles((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        if (next.size >= 3) {
+          showToast("스타일은 최대 3개까지 선택할 수 있어요.");
+          return prev;
+        }
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  function handleGenderChange(g: "남성" | "여성") {
+    setGender(g);
+    setSelectedStyles(new Set());
+    setResult(null);
+    setError(null);
+    resetImages();
+  }
+
+  function resetImages() {
+    setHairImageUrl(null);
+    setHairImageLoading(false);
+    setOutfitImageUrl(null);
+    setOutfitImageLoading(false);
+    setItemImages([]);
+    setItemImagesLoading(false);
+  }
+
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSelectedFile(file);
+    setPreviewUrl(URL.createObjectURL(file));
+    setResult(null);
+    setError(null);
+    resetImages();
+  }
+
+  // 분석 완료 후 이미지 생성 (모두 병렬, non-blocking)
+  function launchImageGenerations(response: LyraSuccessResponse) {
+    const { hair, items, imagen_prompt } = response.recommendations;
+
+    // 1) 헤어 스타일 참고 이미지
+    setHairImageLoading(true);
+    generateHairStyleImage(
+      hair.style_name,
+      hair.action_plan,
+      gender ?? "남성",
+      response.analysis.personal_color,
+    )
+      .then((url) => { if (url) setHairImageUrl(url); })
+      .finally(() => setHairImageLoading(false));
+
+    // 2) 코디 이미지
+    setOutfitImageLoading(true);
+    generateOutfitImageVertexAI(imagen_prompt)
+      .then((url) => { if (url) setOutfitImageUrl(url); })
+      .finally(() => setOutfitImageLoading(false));
+
+    // 3) 아이템 개별 이미지 (병렬)
+    setItemImagesLoading(true);
+    setItemImages(new Array(items.point_items.length).fill(null));
+    Promise.all(items.point_items.map((item) => generateItemImage(item)))
+      .then((urls) => setItemImages(urls))
+      .finally(() => setItemImagesLoading(false));
+  }
+
+  async function handleAnalyze() {
+    if (!gender) { showToast("성별을 먼저 선택해주세요."); return; }
+    if (!selectedFile) { showToast("사진을 먼저 선택해 주세요."); return; }
+
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    resetImages();
+
+    try {
+      const imageBase64 = await fileToBase64(selectedFile);
+      const mimeType = selectedFile.type as AnalyzeParams["mimeType"];
+      const scenario = SCENARIOS[scenarioIndex];
+      const fashionStyles = styleList
+        .filter((s) => selectedStyles.has(s.id))
+        .map((s) => s.label);
+
+      const params: AnalyzeParams = {
+        imageBase64,
+        mimeType,
+        scenario: { category: scenario.category, sub_category: scenario.sub_category },
+        userProfile: { gender },
+        fashionStyles,
+      };
+
+      const response = await analyzeStyleImage(params);
+      console.log("LYRA 분석 결과:", response);
+      setResult(response);
+
+      // 이미지 생성은 분석 완료 후 병렬 실행 (UI 블로킹 없음)
+      launchImageGenerations(response);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "알 수 없는 오류가 발생했습니다.";
+      setError(msg);
+      console.error("LYRA 오류:", err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 py-10 px-4">
+      {toast && <Toast message={toast} onClose={() => setToast(null)} />}
+
+      <div className="max-w-2xl mx-auto space-y-5">
+        {/* 헤더 */}
+        <div className="text-center space-y-1">
+          <h1 className={`text-3xl font-bold tracking-tight transition-colors duration-300 ${theme.text}`}>
+            LYRA
+          </h1>
+          <p className="text-gray-400 text-sm">AI 이미지 컨설턴트 — 3-레이어 스타일 분석</p>
+        </div>
+
+        {/* ① 성별 선택 */}
+        <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3">
+          <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest">Step 1 · 성별</p>
+          <div className="flex gap-3">
+            {(["남성", "여성"] as const).map((g) => {
+              const isSelected = gender === g;
+              const t = GENDER_THEME[g];
+              return (
+                <button
+                  key={g}
+                  onClick={() => handleGenderChange(g)}
+                  className={`flex-1 py-3 rounded-xl font-bold border-2 transition-all duration-200 text-sm
+                    ${isSelected ? t.selectedBtn : "bg-white text-gray-400 border-gray-200 hover:border-gray-300"}`}
+                >
+                  {t.fashionIcon} {g}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* ② 사진 업로드 */}
+        <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3">
+          <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest">Step 2 · 사진 업로드</p>
+          <div
+            className={`border-2 border-dashed border-gray-200 rounded-xl p-4 text-center cursor-pointer transition-colors ${theme.uploadHover}`}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            {previewUrl ? (
+              <img
+                src={previewUrl}
+                alt="미리보기"
+                className="mx-auto max-h-64 rounded-lg object-contain"
+              />
+            ) : (
+              <div className="space-y-2 text-gray-400 py-6">
+                <p className="text-4xl">📸</p>
+                <p className="text-sm font-medium">클릭하여 사진을 업로드하세요</p>
+                <p className="text-xs text-gray-300">
+                  얼굴 사진 → 헤어 합성 이미지 제공
+                  <br />
+                  전신 사진 → 체형 기반 패션 추천 가능
+                </p>
+              </div>
+            )}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={handleFileChange}
+            />
+          </div>
+        </div>
+
+        {/* ③ 패션 스타일 취향 선택 */}
+        {gender && (
+          <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest">
+                Step 3 · 선호 스타일 <span className="normal-case font-normal text-gray-300">(최대 3개)</span>
+              </p>
+              {selectedStyles.size > 0 && (
+                <button
+                  onClick={() => setSelectedStyles(new Set())}
+                  className="text-xs text-gray-400 hover:text-gray-600"
+                >
+                  초기화
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {styleList.map((style) => {
+                const isSelected = selectedStyles.has(style.id);
+                return (
+                  <button
+                    key={style.id}
+                    onClick={() => toggleStyle(style.id)}
+                    className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border-2 text-left transition-all duration-150
+                      ${isSelected
+                        ? theme.styleChip + " shadow-sm"
+                        : "bg-gray-50 border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-white"
+                      }`}
+                  >
+                    <span className="text-lg leading-none">{style.emoji}</span>
+                    <div className="min-w-0">
+                      <p className={`text-sm font-semibold leading-tight ${isSelected ? "" : "text-gray-800"}`}>
+                        {style.label}
+                      </p>
+                      <p className={`text-[11px] leading-tight mt-0.5 ${isSelected ? "opacity-80" : "text-gray-400"}`}>
+                        {style.desc}
+                      </p>
+                    </div>
+                    {isSelected && (
+                      <span className="ml-auto text-white text-xs font-bold shrink-0">✓</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            {selectedStyles.size === 0 && (
+              <p className="text-xs text-gray-400 text-center pt-1">
+                선택하지 않으면 LYRA가 퍼스널 컬러에 최적화된 스타일로 추천합니다
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* ④ TPO 선택 */}
+        <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3">
+          <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest">
+            Step {gender ? "4" : "3"} · 상황(TPO) 선택
+          </p>
+          <select
+            value={scenarioIndex}
+            onChange={(e) => setScenarioIndex(Number(e.target.value))}
+            className={`w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm bg-gray-50 focus:outline-none focus:ring-2 ${theme.ring}`}
+          >
+            {SCENARIOS.map((s, i) => (
+              <option key={i} value={i}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* 분석 버튼 */}
+        <button
+          onClick={handleAnalyze}
+          disabled={loading}
+          className={`w-full py-4 rounded-xl font-bold text-white text-base transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed ${theme.bg} ${theme.bgHover} shadow-sm`}
+        >
+          {loading ? (
+            <span className="flex items-center justify-center gap-2">
+              <span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              LYRA가 3-레이어 분석 중...
+            </span>
+          ) : (
+            "✦ AI 분석 시작"
+          )}
+        </button>
+
+        {/* 에러 */}
+        {error && (
+          <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700 whitespace-pre-wrap">
+            {error}
+          </div>
+        )}
+
+        {/* ─── 분석 결과 ─── */}
+        {result && (
+          <div className="space-y-5 pt-2">
+            {/* 퍼스널 분석 리포트 */}
+            <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm space-y-2">
+              <SectionHeader icon="🔍" title="퍼스널 분석 리포트" accent="text-gray-800" />
+              <div className="flex flex-wrap gap-x-6 gap-y-1.5">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-gray-400">퍼스널 컬러</span>
+                  <span className="font-semibold text-gray-900 text-sm">
+                    {result.analysis.personal_color}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-gray-400">얼굴형</span>
+                  <span className="font-semibold text-gray-900 text-sm">
+                    {result.analysis.face_shape}
+                  </span>
+                </div>
+              </div>
+              <p className="text-sm text-gray-500 italic">{result.analysis.personal_color_desc}</p>
+              <div className="text-sm text-gray-600 space-y-1 pt-2 border-t border-gray-100">
+                <p>✨ {result.analysis.grooming_beauty_tips.primary}</p>
+                <p>✨ {result.analysis.grooming_beauty_tips.secondary}</p>
+              </div>
+            </div>
+
+            {/* LYRA 인트로 */}
+            <div
+              className={`${theme.bgLight} border ${theme.border} rounded-2xl p-4 text-sm ${theme.textDark} leading-relaxed`}
+            >
+              <span className="font-bold">LYRA: </span>
+              {result.recommendations.lyra_intro}
+            </div>
+
+            {/* Layer 1 — 헤어 (합성 이미지 포함) */}
+            <HairCard
+              hair={result.recommendations.hair}
+              imageUrl={hairImageUrl}
+              imageLoading={hairImageLoading}
+            />
+
+            {/* Layer 2 — 패션 (코디 이미지 포함) */}
+            <FashionCard
+              fashion={result.recommendations.fashion}
+              fashionIcon={theme.fashionIcon}
+              imageUrl={outfitImageUrl}
+              imageLoading={outfitImageLoading}
+            />
+
+            {/* Layer 3 — 아이템 (개별 이미지 그리드) */}
+            <ItemsCard
+              items={result.recommendations.items}
+              itemImages={itemImages}
+              itemImagesLoading={itemImagesLoading}
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
