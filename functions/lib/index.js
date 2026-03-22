@@ -14,6 +14,19 @@ function getTodayKST() {
     const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
     return kst.toISOString().slice(0, 10);
 }
+// 토큰 검증만 (사용량 체크 없음 — 이미지 함수용)
+async function verifyAuth(authHeader) {
+    if (!authHeader?.startsWith("Bearer "))
+        return null;
+    try {
+        const decoded = await admin.auth().verifyIdToken(authHeader.slice(7));
+        return decoded.uid;
+    }
+    catch {
+        return null;
+    }
+}
+// 토큰 검증 + 사용량 체크 (analyzeStyle용)
 async function verifyAndCheckLimit(authHeader) {
     if (!authHeader?.startsWith("Bearer "))
         return null;
@@ -31,12 +44,21 @@ async function verifyAndCheckLimit(authHeader) {
         return null;
     }
 }
+// 이미지 base64 크기 검증 (~10MB 제한)
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+function validateImageSize(base64) {
+    return Math.ceil(base64.length * 0.75) <= MAX_IMAGE_BYTES;
+}
 async function incrementUsage(uid) {
     const date = getTodayKST();
     const ref = db.doc(`users/${uid}/usage/${date}`);
     await ref.set({ count: admin.firestore.FieldValue.increment(1) }, { merge: true });
 }
 const geminiApiKey = (0, params_1.defineSecret)("GEMINI_API_KEY");
+const ALLOWED_ORIGINS = [
+    "https://lyra-491003.web.app",
+    "https://lyra-491003.firebaseapp.com",
+];
 // ============================================================
 // LYRA 시스템 프롬프트
 // ============================================================
@@ -153,7 +175,7 @@ async function generateImageFromText(apiKey, prompt) {
 // ============================================================
 // 1. 스타일 분석 (Gemini 2.5 Flash)
 // ============================================================
-exports.analyzeStyle = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: true, invoker: "public" }, async (req, res) => {
+exports.analyzeStyle = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public" }, async (req, res) => {
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
         return;
@@ -214,9 +236,14 @@ exports.analyzeStyle = (0, https_1.onRequest)({ secrets: [geminiApiKey], region:
 // ============================================================
 // 2. 헤어 스타일 이미지 합성 (사용자 사진 기반 편집 → 실패 시 참고 이미지)
 // ============================================================
-exports.generateHairImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: true, invoker: "public" }, async (req, res) => {
+exports.generateHairImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public" }, async (req, res) => {
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
+        return;
+    }
+    const uid = await verifyAuth(req.headers.authorization);
+    if (!uid) {
+        res.status(401).json({ error_message: "로그인이 필요합니다." });
         return;
     }
     const { hairStyleName, actionPlan, gender, personalColor, imageBase64, mimeType } = req.body;
@@ -251,12 +278,21 @@ exports.generateHairImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], re
 // ============================================================
 // 3. 코디 이미지 생성
 // ============================================================
-exports.generateOutfitImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: true, invoker: "public" }, async (req, res) => {
+exports.generateOutfitImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public" }, async (req, res) => {
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
         return;
     }
+    const uid = await verifyAuth(req.headers.authorization);
+    if (!uid) {
+        res.status(401).json({ error_message: "로그인이 필요합니다." });
+        return;
+    }
     const { prompt, bodyImageBase64, bodyMimeType } = req.body;
+    if (bodyImageBase64 && !validateImageSize(bodyImageBase64)) {
+        res.status(413).json({ error_message: "이미지 크기가 너무 큽니다. (최대 10MB)" });
+        return;
+    }
     // 전신 사진이 있으면 → 사용자 사진에 패션 합성
     if (bodyImageBase64 && bodyMimeType) {
         const editInstruction = `Apply the following outfit to this person's full-body photo: ${prompt}. ` +
@@ -293,9 +329,14 @@ exports.generateOutfitImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], 
 // ============================================================
 // 4. 아이템 이미지 생성
 // ============================================================
-exports.generateItemImageFn = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: true, invoker: "public" }, async (req, res) => {
+exports.generateItemImageFn = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public" }, async (req, res) => {
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
+        return;
+    }
+    const uid = await verifyAuth(req.headers.authorization);
+    if (!uid) {
+        res.status(401).json({ error_message: "로그인이 필요합니다." });
         return;
     }
     const { itemDescription } = req.body;

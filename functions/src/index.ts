@@ -15,6 +15,18 @@ function getTodayKST(): string {
   return kst.toISOString().slice(0, 10);
 }
 
+// 토큰 검증만 (사용량 체크 없음 — 이미지 함수용)
+async function verifyAuth(authHeader: string | undefined): Promise<string | null> {
+  if (!authHeader?.startsWith("Bearer ")) return null;
+  try {
+    const decoded = await admin.auth().verifyIdToken(authHeader.slice(7));
+    return decoded.uid;
+  } catch {
+    return null;
+  }
+}
+
+// 토큰 검증 + 사용량 체크 (analyzeStyle용)
 async function verifyAndCheckLimit(
   authHeader: string | undefined
 ): Promise<{ uid: string; todayCount: number } | null> {
@@ -33,6 +45,12 @@ async function verifyAndCheckLimit(
   }
 }
 
+// 이미지 base64 크기 검증 (~10MB 제한)
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+function validateImageSize(base64: string): boolean {
+  return Math.ceil(base64.length * 0.75) <= MAX_IMAGE_BYTES;
+}
+
 async function incrementUsage(uid: string): Promise<void> {
   const date = getTodayKST();
   const ref = db.doc(`users/${uid}/usage/${date}`);
@@ -40,6 +58,11 @@ async function incrementUsage(uid: string): Promise<void> {
 }
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
+
+const ALLOWED_ORIGINS = [
+  "https://lyra-491003.web.app",
+  "https://lyra-491003.firebaseapp.com",
+];
 
 // ============================================================
 // LYRA 시스템 프롬프트
@@ -163,7 +186,7 @@ async function generateImageFromText(apiKey: string, prompt: string): Promise<st
 // 1. 스타일 분석 (Gemini 2.5 Flash)
 // ============================================================
 export const analyzeStyle = onRequest(
-  { secrets: [geminiApiKey], region: "us-central1", cors: true, invoker: "public" },
+  { secrets: [geminiApiKey], region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public" },
   async (req, res) => {
     if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
 
@@ -247,9 +270,12 @@ export const analyzeStyle = onRequest(
 // 2. 헤어 스타일 이미지 합성 (사용자 사진 기반 편집 → 실패 시 참고 이미지)
 // ============================================================
 export const generateHairImage = onRequest(
-  { secrets: [geminiApiKey], region: "us-central1", cors: true, invoker: "public" },
+  { secrets: [geminiApiKey], region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public" },
   async (req, res) => {
     if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
+
+    const uid = await verifyAuth(req.headers.authorization);
+    if (!uid) { res.status(401).json({ error_message: "로그인이 필요합니다." }); return; }
 
     const { hairStyleName, actionPlan, gender, personalColor, imageBase64, mimeType } = req.body as {
       hairStyleName: string;
@@ -302,15 +328,23 @@ export const generateHairImage = onRequest(
 // 3. 코디 이미지 생성
 // ============================================================
 export const generateOutfitImage = onRequest(
-  { secrets: [geminiApiKey], region: "us-central1", cors: true, invoker: "public" },
+  { secrets: [geminiApiKey], region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public" },
   async (req, res) => {
     if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
+
+    const uid = await verifyAuth(req.headers.authorization);
+    if (!uid) { res.status(401).json({ error_message: "로그인이 필요합니다." }); return; }
 
     const { prompt, bodyImageBase64, bodyMimeType } = req.body as {
       prompt: string;
       bodyImageBase64?: string;
       bodyMimeType?: string;
     };
+
+    if (bodyImageBase64 && !validateImageSize(bodyImageBase64)) {
+      res.status(413).json({ error_message: "이미지 크기가 너무 큽니다. (최대 10MB)" });
+      return;
+    }
 
     // 전신 사진이 있으면 → 사용자 사진에 패션 합성
     if (bodyImageBase64 && bodyMimeType) {
@@ -362,9 +396,12 @@ export const generateOutfitImage = onRequest(
 // 4. 아이템 이미지 생성
 // ============================================================
 export const generateItemImageFn = onRequest(
-  { secrets: [geminiApiKey], region: "us-central1", cors: true, invoker: "public" },
+  { secrets: [geminiApiKey], region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public" },
   async (req, res) => {
     if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
+
+    const uid = await verifyAuth(req.headers.authorization);
+    if (!uid) { res.status(401).json({ error_message: "로그인이 필요합니다." }); return; }
 
     const { itemDescription } = req.body as { itemDescription: string };
     const prompt =
