@@ -126,7 +126,7 @@ async function generateImageFromText(apiKey: string, prompt: string): Promise<st
 // 1. 스타일 분석 (Gemini 2.5 Flash)
 // ============================================================
 export const analyzeStyle = onRequest(
-  { secrets: [geminiApiKey], region: "asia-northeast3", cors: true },
+  { secrets: [geminiApiKey], region: "us-central1", cors: true },
   async (req, res) => {
     if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
 
@@ -183,7 +183,7 @@ export const analyzeStyle = onRequest(
 // 2. 헤어 스타일 이미지 생성
 // ============================================================
 export const generateHairImage = onRequest(
-  { secrets: [geminiApiKey], region: "asia-northeast3", cors: true },
+  { secrets: [geminiApiKey], region: "us-central1", cors: true },
   async (req, res) => {
     if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
 
@@ -207,7 +207,7 @@ export const generateHairImage = onRequest(
 // 3. 코디 이미지 생성
 // ============================================================
 export const generateOutfitImage = onRequest(
-  { secrets: [geminiApiKey], region: "asia-northeast3", cors: true },
+  { secrets: [geminiApiKey], region: "us-central1", cors: true },
   async (req, res) => {
     if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
 
@@ -224,7 +224,7 @@ export const generateOutfitImage = onRequest(
 // 4. 아이템 이미지 생성
 // ============================================================
 export const generateItemImageFn = onRequest(
-  { secrets: [geminiApiKey], region: "asia-northeast3", cors: true },
+  { secrets: [geminiApiKey], region: "us-central1", cors: true },
   async (req, res) => {
     if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
 

@@ -3,7 +3,7 @@
 // API 키는 서버(Cloud Functions)에만 보관됩니다.
 // ============================================================
 
-const BASE = "https://asia-northeast3-lyra-491003.cloudfunctions.net";
+const BASE = "https://us-central1-lyra-491003.cloudfunctions.net";
 
 async function post<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(`${BASE}/${path}`, {

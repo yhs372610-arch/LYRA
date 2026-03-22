@@ -121,7 +121,7 @@ async function generateImageFromText(apiKey, prompt) {
 // ============================================================
 // 1. 스타일 분석 (Gemini 2.5 Flash)
 // ============================================================
-exports.analyzeStyle = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "asia-northeast3", cors: true }, async (req, res) => {
+exports.analyzeStyle = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: true }, async (req, res) => {
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
         return;
@@ -161,7 +161,7 @@ exports.analyzeStyle = (0, https_1.onRequest)({ secrets: [geminiApiKey], region:
 // ============================================================
 // 2. 헤어 스타일 이미지 생성
 // ============================================================
-exports.generateHairImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "asia-northeast3", cors: true }, async (req, res) => {
+exports.generateHairImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: true }, async (req, res) => {
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
         return;
@@ -178,7 +178,7 @@ exports.generateHairImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], re
 // ============================================================
 // 3. 코디 이미지 생성
 // ============================================================
-exports.generateOutfitImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "asia-northeast3", cors: true }, async (req, res) => {
+exports.generateOutfitImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: true }, async (req, res) => {
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
         return;
@@ -190,7 +190,7 @@ exports.generateOutfitImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], 
 // ============================================================
 // 4. 아이템 이미지 생성
 // ============================================================
-exports.generateItemImageFn = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "asia-northeast3", cors: true }, async (req, res) => {
+exports.generateItemImageFn = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: true }, async (req, res) => {
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
         return;
