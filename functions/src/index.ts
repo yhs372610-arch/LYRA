@@ -458,26 +458,24 @@ export const setAdminClaim = onRequest(
     const { targetUid } = req.body as { targetUid?: string };
     const finalTargetUid = targetUid ?? uid;
 
-    // 시스템에 어드민이 이미 있는지 확인
-    const metaSnap = await db.doc("adminConfig/meta").get();
-    const initialized = metaSnap.exists && metaSnap.data()?.initialized === true;
+    // 기존 어드민 존재 여부를 Firebase Auth Custom Claims 기반으로 확인 (Firestore 불필요)
+    let hasExistingAdmin = false;
+    let pageToken: string | undefined;
+    do {
+      const listResult = await admin.auth().listUsers(100, pageToken);
+      for (const u of listResult.users) {
+        if (u.customClaims?.admin === true) { hasExistingAdmin = true; break; }
+      }
+      pageToken = listResult.pageToken;
+    } while (!hasExistingAdmin && pageToken);
 
-    if (initialized) {
-      // 이미 초기화됨 → 기존 어드민만 호출 가능
+    if (hasExistingAdmin) {
+      // 이미 어드민 존재 → 기존 어드민만 호출 가능
       const adminUid = await verifyAdmin(req.headers.authorization);
       if (!adminUid) { res.status(403).json({ error: "어드민 권한이 없습니다." }); return; }
     }
 
     await admin.auth().setCustomUserClaims(finalTargetUid, { admin: true });
-
-    if (!initialized) {
-      await db.doc("adminConfig/meta").set({
-        initialized: true,
-        firstAdminUid: finalTargetUid,
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      });
-    }
-
     res.json({ success: true, targetUid: finalTargetUid });
   }
 );
