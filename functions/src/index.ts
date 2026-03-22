@@ -130,9 +130,11 @@ export const analyzeStyle = onRequest(
   async (req, res) => {
     if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
 
-    const { imageBase64, mimeType, scenario, userProfile, fashionStyles } = req.body as {
+    const { imageBase64, mimeType, bodyImageBase64, bodyMimeType, scenario, userProfile, fashionStyles } = req.body as {
       imageBase64: string;
       mimeType: string;
+      bodyImageBase64?: string;
+      bodyMimeType?: string;
       scenario: { category: string; sub_category: string };
       userProfile?: { gender?: string; face_shape?: string; body_type?: string; personal_color?: string };
       fashionStyles?: string[];
@@ -156,15 +158,24 @@ export const analyzeStyle = onRequest(
       ? `\n\n👗 사용자 선호 패션 스타일: [${fashionStyles.join(", ")}]\n이 스타일 감성을 패션 레이어에 최대한 반영하되, TPO 규칙과 퍼스널 컬러 원칙 안에서 조화시키세요.`
       : "";
 
+    const bodyPhotoLine = bodyImageBase64
+      ? `\n\n📷 두 번째 사진(전신)이 제공되었습니다. 전신 사진으로 체형을 정확히 분석하여 패션 레이어에 반영하세요.`
+      : `\n\n📷 얼굴/상반신 사진만 제공되었습니다. 체형은 "미제공"으로 처리하고 퍼스널 컬러와 TPO 중심으로 추천하세요.`;
+
     const userText =
       `[현재 상황(TPO)]\n- 카테고리: ${scenario.category}\n- 세부 상황: ${scenario.sub_category}` +
-      profileInfo + genderLine + stylesLine +
+      profileInfo + genderLine + stylesLine + bodyPhotoLine +
       `\n\n위 사진을 3-레이어(헤어/패션/아이템)로 분석하고 지정된 JSON 형식으로만 응답하세요.`;
 
-    const result = await model.generateContent([
+    const contentParts: Parameters<typeof model.generateContent>[0] = [
       { inlineData: { mimeType, data: imageBase64 } },
-      { text: userText },
-    ]);
+    ];
+    if (bodyImageBase64 && bodyMimeType) {
+      contentParts.push({ inlineData: { mimeType: bodyMimeType, data: bodyImageBase64 } });
+    }
+    contentParts.push({ text: userText });
+
+    const result = await model.generateContent(contentParts);
 
     const rawText = result.response.text();
     const codeBlockMatch = rawText.match(/```(?:json)?\s*([\s\S]*?)\s*```/);

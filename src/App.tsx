@@ -304,10 +304,13 @@ function Toast({ message, onClose }: { message: string; onClose: () => void }) {
 // ------------------------------------------------------------
 export default function App() {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const bodyFileInputRef = useRef<HTMLInputElement>(null);
 
   const [gender, setGender] = useState<"남성" | "여성" | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [bodyPreviewUrl, setBodyPreviewUrl] = useState<string | null>(null);
+  const [bodySelectedFile, setBodySelectedFile] = useState<File | null>(null);
   const [selectedStyles, setSelectedStyles] = useState<Set<string>>(new Set());
   const [scenarioIndex, setScenarioIndex] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -352,6 +355,10 @@ export default function App() {
     setSelectedStyles(new Set());
     setResult(null);
     setError(null);
+    setPreviewUrl(null);
+    setSelectedFile(null);
+    setBodyPreviewUrl(null);
+    setBodySelectedFile(null);
     resetImages();
   }
 
@@ -369,6 +376,16 @@ export default function App() {
     if (!file) return;
     setSelectedFile(file);
     setPreviewUrl(URL.createObjectURL(file));
+    setResult(null);
+    setError(null);
+    resetImages();
+  }
+
+  function handleBodyFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBodySelectedFile(file);
+    setBodyPreviewUrl(URL.createObjectURL(file));
     setResult(null);
     setError(null);
     resetImages();
@@ -428,6 +445,11 @@ export default function App() {
         fashionStyles,
       };
 
+      if (bodySelectedFile) {
+        params.bodyImageBase64 = await fileToBase64(bodySelectedFile);
+        params.bodyMimeType = bodySelectedFile.type as AnalyzeParams["bodyMimeType"];
+      }
+
       const response = await analyzeStyleImage(params);
       console.log("LYRA 분석 결과:", response);
       setResult(response);
@@ -480,39 +502,55 @@ export default function App() {
         {/* ② 사진 업로드 */}
         <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3">
           <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest">Step 2 · 사진 업로드</p>
-          <div
-            className={`border-2 border-dashed border-gray-200 rounded-xl p-4 text-center cursor-pointer transition-colors ${theme.uploadHover}`}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            {previewUrl ? (
-              <img
-                src={previewUrl}
-                alt="미리보기"
-                className="mx-auto max-h-64 rounded-lg object-contain"
-              />
-            ) : (
-              <div className="space-y-2 text-gray-400 py-6">
-                <p className="text-4xl">📸</p>
-                <p className="text-sm font-medium">클릭하여 사진을 업로드하세요</p>
-                <p className="text-xs text-gray-300">
-                  얼굴 사진 → 헤어 합성 이미지 제공
-                  <br />
-                  전신 사진 → 체형 기반 패션 추천 가능
-                </p>
+
+          <div className="grid grid-cols-2 gap-3">
+            {/* 얼굴/상반신 사진 (필수) */}
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-gray-500 text-center">
+                얼굴 / 상반신 <span className="text-red-400">*필수</span>
+              </p>
+              <div
+                className={`border-2 border-dashed border-gray-200 rounded-xl p-3 text-center cursor-pointer transition-colors ${theme.uploadHover}`}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                {previewUrl ? (
+                  <img src={previewUrl} alt="얼굴/상반신 미리보기" className="mx-auto max-h-48 rounded-lg object-contain" />
+                ) : (
+                  <div className="space-y-1.5 text-gray-400 py-5">
+                    <p className="text-3xl">🤳</p>
+                    <p className="text-xs font-medium">클릭하여 업로드</p>
+                    <p className="text-[10px] text-gray-300">퍼스널 컬러·얼굴형 분석<br />헤어 합성 이미지 제공</p>
+                  </div>
+                )}
+                <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleFileChange} />
               </div>
-            )}
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              className="hidden"
-              onChange={handleFileChange}
-            />
+            </div>
+
+            {/* 전신 사진 (선택) */}
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-gray-500 text-center">
+                전신 사진 <span className="text-gray-300">(선택)</span>
+              </p>
+              <div
+                className={`border-2 border-dashed rounded-xl p-3 text-center cursor-pointer transition-colors ${bodyPreviewUrl ? "border-gray-200" : "border-dashed border-gray-200"} ${theme.uploadHover}`}
+                onClick={() => bodyFileInputRef.current?.click()}
+              >
+                {bodyPreviewUrl ? (
+                  <img src={bodyPreviewUrl} alt="전신 미리보기" className="mx-auto max-h-48 rounded-lg object-contain" />
+                ) : (
+                  <div className="space-y-1.5 text-gray-400 py-5">
+                    <p className="text-3xl">🧍</p>
+                    <p className="text-xs font-medium">클릭하여 업로드</p>
+                    <p className="text-[10px] text-gray-300">체형 분석으로<br />더 정확한 패션 추천</p>
+                  </div>
+                )}
+                <input ref={bodyFileInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleBodyFileChange} />
+              </div>
+            </div>
           </div>
-          <div className="bg-gray-50 rounded-xl p-3 space-y-1.5 text-xs text-gray-500">
-            <p className="font-semibold text-gray-600">📌 사진 업로드 팁</p>
-            <p>• <span className="font-medium text-gray-700">얼굴 사진 / 상반신 사진</span> → 퍼스널 컬러·얼굴형 분석 + 헤어 합성 이미지 제공. 단, 체형 정보가 없어 패션 이미지는 AI가 임의 생성합니다.</p>
-            <p>• <span className="font-medium text-gray-700">전신 사진</span> → 체형까지 분석하여 나에게 딱 맞는 패션 코디 추천 및 이미지 생성이 가능합니다.</p>
+
+          <div className="bg-gray-50 rounded-xl p-3 text-xs text-gray-500">
+            <p>💡 <span className="font-medium text-gray-700">두 사진을 모두 업로드</span>하면 퍼스널 컬러·얼굴형·체형을 함께 분석하여 가장 정확한 코디를 추천합니다.</p>
           </div>
         </div>
 

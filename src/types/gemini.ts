@@ -78,6 +78,8 @@ export type LyraResponse = LyraSuccessResponse | LyraErrorResponse;
 export interface AnalyzeParams {
   imageBase64: string;
   mimeType: "image/jpeg" | "image/png" | "image/webp" | "image/gif";
+  bodyImageBase64?: string;   // 전신 사진 (선택)
+  bodyMimeType?: "image/jpeg" | "image/png" | "image/webp" | "image/gif";
   scenario: {
     category: string;
     sub_category: string;
