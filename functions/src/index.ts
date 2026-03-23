@@ -43,12 +43,13 @@ async function verifyAdmin(authHeader: string | undefined): Promise<string | nul
 }
 
 // 토큰 검증 + 사용량 체크 (analyzeStyle용, customLimit 반영)
+// reason: "no_header" | "invalid_token" | null(성공)
 async function verifyAndCheckLimit(
   authHeader: string | undefined
-): Promise<{ uid: string; todayCount: number; effectiveLimit: number } | null> {
+): Promise<{ uid: string; todayCount: number; effectiveLimit: number } | { _reason: string } | null> {
   if (!authHeader?.startsWith("Bearer ")) {
     console.warn("[verifyAndCheckLimit] Authorization 헤더 없음 또는 형식 오류");
-    return null;
+    return { _reason: "no_header" };
   }
   const token = authHeader.slice(7);
   try {
@@ -64,8 +65,9 @@ async function verifyAndCheckLimit(
     const effectiveLimit = customLimit !== null ? customLimit : DAILY_LIMIT;
     return { uid, todayCount, effectiveLimit };
   } catch (e) {
-    console.error("[verifyAndCheckLimit] verifyIdToken 실패:", e instanceof Error ? e.message : e);
-    return null;
+    const errMsg = e instanceof Error ? e.message : String(e);
+    console.error("[verifyAndCheckLimit] verifyIdToken 실패:", errMsg);
+    return { _reason: `invalid_token: ${errMsg}` };
   }
 }
 
@@ -216,8 +218,13 @@ export const analyzeStyle = onRequest(
 
     // ── 인증 + 사용량 확인 ──
     const authResult = await verifyAndCheckLimit(req.headers.authorization);
-    if (!authResult) {
-      res.status(401).json({ error_message: "로그인이 필요합니다. Google 계정으로 로그인해 주세요." });
+    if (!authResult || "_reason" in authResult) {
+      const reason = authResult && "_reason" in authResult ? authResult._reason : "unknown";
+      const msg = reason === "no_header"
+        ? "[DEBUG] Authorization 헤더가 서버에 도달하지 않았습니다. (CORS 문제 가능성)"
+        : `[DEBUG] 토큰 검증 실패: ${reason}`;
+      console.error("[analyzeStyle] 401 반환 사유:", msg);
+      res.status(401).json({ error_message: msg });
       return;
     }
     if (authResult.todayCount >= authResult.effectiveLimit) {
