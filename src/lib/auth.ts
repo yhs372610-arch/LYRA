@@ -11,10 +11,10 @@ export async function signOutUser() {
   await signOut(auth);
 }
 
-export async function getIdToken(): Promise<string | null> {
+export async function getIdToken(forceRefresh = false): Promise<string | null> {
   // 빠른 경로: 이미 로그인 상태이면 즉시 토큰 반환
   if (auth.currentUser) {
-    return auth.currentUser.getIdToken();
+    return auth.currentUser.getIdToken(forceRefresh);
   }
 
   // 느린 경로: onAuthStateChanged로 auth 초기화 완료 대기
@@ -25,7 +25,7 @@ export async function getIdToken(): Promise<string | null> {
         resolve(null);
         return;
       }
-      user.getIdToken().then(resolve).catch(() => resolve(null));
+      user.getIdToken(forceRefresh).then(resolve).catch(() => resolve(null));
     });
   });
 }
