@@ -9,12 +9,16 @@ const BASE = "https://us-central1-lyra-491003.cloudfunctions.net";
 
 async function post<T>(path: string, body: unknown): Promise<T> {
   const token = await getIdToken();
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
+  if (!token) {
+    throw new Error("인증 세션을 불러올 수 없습니다. 페이지를 새로고침 후 다시 로그인해 주세요.");
+  }
 
   const res = await fetch(`${BASE}/${path}`, {
     method: "POST",
-    headers,
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${token}`,
+    },
     body: JSON.stringify(body),
   });
   if (!res.ok) {

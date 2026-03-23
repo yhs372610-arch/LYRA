@@ -17,11 +17,15 @@ function getTodayKST(): string {
 
 // 토큰 검증만 (사용량 체크 없음 — 이미지 함수용)
 async function verifyAuth(authHeader: string | undefined): Promise<string | null> {
-  if (!authHeader?.startsWith("Bearer ")) return null;
+  if (!authHeader?.startsWith("Bearer ")) {
+    console.warn("[verifyAuth] Authorization 헤더 없음 또는 형식 오류");
+    return null;
+  }
   try {
     const decoded = await admin.auth().verifyIdToken(authHeader.slice(7));
     return decoded.uid;
-  } catch {
+  } catch (e) {
+    console.error("[verifyAuth] verifyIdToken 실패:", e instanceof Error ? e.message : e);
     return null;
   }
 }
@@ -42,7 +46,10 @@ async function verifyAdmin(authHeader: string | undefined): Promise<string | nul
 async function verifyAndCheckLimit(
   authHeader: string | undefined
 ): Promise<{ uid: string; todayCount: number; effectiveLimit: number } | null> {
-  if (!authHeader?.startsWith("Bearer ")) return null;
+  if (!authHeader?.startsWith("Bearer ")) {
+    console.warn("[verifyAndCheckLimit] Authorization 헤더 없음 또는 형식 오류");
+    return null;
+  }
   const token = authHeader.slice(7);
   try {
     const decoded = await admin.auth().verifyIdToken(token);
@@ -56,7 +63,8 @@ async function verifyAndCheckLimit(
     const customLimit = settingsSnap.exists ? (settingsSnap.data()?.customLimit ?? null) : null;
     const effectiveLimit = customLimit !== null ? customLimit : DAILY_LIMIT;
     return { uid, todayCount, effectiveLimit };
-  } catch {
+  } catch (e) {
+    console.error("[verifyAndCheckLimit] verifyIdToken 실패:", e instanceof Error ? e.message : e);
     return null;
   }
 }

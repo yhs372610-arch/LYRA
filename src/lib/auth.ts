@@ -1,5 +1,5 @@
 import { auth } from "./firebase";
-import { GoogleAuthProvider, signInWithPopup, signOut } from "firebase/auth";
+import { GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "firebase/auth";
 
 const provider = new GoogleAuthProvider();
 
@@ -12,8 +12,20 @@ export async function signOutUser() {
 }
 
 export async function getIdToken(): Promise<string | null> {
-  await auth.authStateReady();
-  const user = auth.currentUser;
-  if (!user) return null;
-  return user.getIdToken();
+  // 빠른 경로: 이미 로그인 상태이면 즉시 토큰 반환
+  if (auth.currentUser) {
+    return auth.currentUser.getIdToken();
+  }
+
+  // 느린 경로: onAuthStateChanged로 auth 초기화 완료 대기
+  return new Promise((resolve) => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      unsubscribe();
+      if (!user) {
+        resolve(null);
+        return;
+      }
+      user.getIdToken().then(resolve).catch(() => resolve(null));
+    });
+  });
 }
