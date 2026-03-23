@@ -11,7 +11,7 @@ service cloud.firestore {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
     // 개인 설정 (customLimit 등) — 본인만 읽기 가능, 쓰기는 Cloud Function만
-    match /users/{uid}/settings {
+    match /users/{uid}/settings/data {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow write: if false;
     }
