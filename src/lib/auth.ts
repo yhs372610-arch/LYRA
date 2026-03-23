@@ -12,6 +12,7 @@ export async function signOutUser() {
 }
 
 export async function getIdToken(): Promise<string | null> {
+  await auth.authStateReady();
   const user = auth.currentUser;
   if (!user) return null;
   return user.getIdToken();
