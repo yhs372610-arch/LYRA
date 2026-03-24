@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { analyzeStyleImage } from "./lib/gemini";
 import {
   generateOutfitImageVertexAI,
@@ -896,9 +896,135 @@ function Toast({ message, onClose }: { message: string; onClose: () => void }) {
 }
 
 // ------------------------------------------------------------
+// InAppBrowserWall — 카카오톡 등 인앱브라우저 전용 안내 화면
+// ------------------------------------------------------------
+function InAppBrowserWall() {
+  const ua = navigator.userAgent;
+  const isKakao = /KAKAOTALK|kakaotalk/i.test(ua);
+  const isLine = /Line\//i.test(ua);
+  const isInstagram = /Instagram|FBAN|FBAV/i.test(ua);
+  const isNaver = /NaverApp/i.test(ua);
+  const [tried, setTried] = React.useState(false);
+
+  // 카카오톡: 딥링크로 자동 외부 브라우저 실행 시도
+  React.useEffect(() => {
+    if (isKakao) {
+      const url = window.location.href;
+      window.location.href = `kakaotalk://web/openExternal?url=${encodeURIComponent(url)}`;
+      const timer = setTimeout(() => setTried(true), 1500);
+      return () => clearTimeout(timer);
+    }
+    setTried(true);
+  }, [isKakao]);
+
+  function handleOpenExternal() {
+    if (isKakao) {
+      const url = window.location.href;
+      window.location.href = `kakaotalk://web/openExternal?url=${encodeURIComponent(url)}`;
+    }
+  }
+
+  // 앱별 수동 안내 메시지
+  const appName = isKakao ? "카카오톡" : isLine ? "LINE" : isInstagram ? "인스타그램" : isNaver ? "네이버" : "현재 앱";
+
+  return (
+    <div className="min-h-screen bg-white flex flex-col items-center justify-center px-6 text-center">
+      {/* 아이콘 */}
+      <div className="text-6xl mb-6">🔒</div>
+
+      {/* 타이틀 */}
+      <h1 className="text-xl font-bold text-gray-900 mb-2">
+        {appName} 내에서는<br />로그인이 불가합니다
+      </h1>
+      <p className="text-sm text-gray-500 leading-relaxed mb-8">
+        Google 로그인 보안 정책으로 인해<br />
+        {appName} 내부 브라우저에서는 로그인을 지원하지 않습니다.<br />
+        <strong className="text-gray-700">Chrome 또는 Safari</strong>에서 이용해 주세요.
+      </p>
+
+      {/* 카카오톡: 자동 딥링크 버튼 */}
+      {isKakao && (
+        <div className="w-full max-w-xs space-y-3 mb-8">
+          <button
+            onClick={handleOpenExternal}
+            className="w-full py-4 rounded-2xl bg-[#FEE500] text-[#3C1E1E] font-bold text-base shadow-md active:opacity-80 transition-opacity flex items-center justify-center gap-2"
+          >
+            <span className="text-xl">🌐</span>
+            외부 브라우저로 열기
+          </button>
+          {tried && (
+            <p className="text-xs text-gray-400">
+              버튼이 작동하지 않으면 아래 방법을 시도해 주세요.
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* 수동 안내 */}
+      <div className="w-full max-w-xs bg-gray-50 rounded-2xl p-5 text-left space-y-3">
+        <p className="text-xs font-bold text-gray-600 uppercase tracking-wide">수동으로 여는 방법</p>
+
+        {isKakao && (
+          <ol className="text-sm text-gray-600 space-y-2.5">
+            <li className="flex gap-3">
+              <span className="shrink-0 w-6 h-6 rounded-full bg-[#FEE500] text-[#3C1E1E] text-xs font-bold flex items-center justify-center">1</span>
+              <span>화면 우측 하단 <strong>'⋯'</strong> 버튼 누르기</span>
+            </li>
+            <li className="flex gap-3">
+              <span className="shrink-0 w-6 h-6 rounded-full bg-[#FEE500] text-[#3C1E1E] text-xs font-bold flex items-center justify-center">2</span>
+              <span><strong>'기본 브라우저로 열기'</strong> 선택</span>
+            </li>
+            <li className="flex gap-3">
+              <span className="shrink-0 w-6 h-6 rounded-full bg-[#FEE500] text-[#3C1E1E] text-xs font-bold flex items-center justify-center">3</span>
+              <span>열린 브라우저에서 Google 로그인 후 이용</span>
+            </li>
+          </ol>
+        )}
+
+        {!isKakao && (
+          <ol className="text-sm text-gray-600 space-y-2.5">
+            <li className="flex gap-3">
+              <span className="shrink-0 w-6 h-6 rounded-full bg-gray-200 text-gray-700 text-xs font-bold flex items-center justify-center">1</span>
+              <span>주소창(URL)을 길게 눌러 <strong>전체 주소 복사</strong></span>
+            </li>
+            <li className="flex gap-3">
+              <span className="shrink-0 w-6 h-6 rounded-full bg-gray-200 text-gray-700 text-xs font-bold flex items-center justify-center">2</span>
+              <span><strong>Chrome 또는 Safari</strong> 앱을 직접 열기</span>
+            </li>
+            <li className="flex gap-3">
+              <span className="shrink-0 w-6 h-6 rounded-full bg-gray-200 text-gray-700 text-xs font-bold flex items-center justify-center">3</span>
+              <span>주소창에 복사한 URL 붙여넣기</span>
+            </li>
+          </ol>
+        )}
+      </div>
+
+      {/* URL 직접 표시 (복사용) */}
+      <div className="mt-5 w-full max-w-xs">
+        <p className="text-xs text-gray-400 mb-1.5">서비스 주소</p>
+        <button
+          onClick={() => {
+            navigator.clipboard?.writeText("https://lyra-491003.web.app").catch(() => {});
+          }}
+          className="w-full bg-gray-100 rounded-xl px-4 py-3 text-xs text-gray-600 font-mono text-center active:bg-gray-200 transition-colors"
+        >
+          lyra-491003.web.app
+          <span className="ml-2 text-gray-400">탭하여 복사</span>
+        </button>
+      </div>
+
+      <p className="mt-8 text-xs text-gray-300">LYRA — AI 이미지 컨설턴트</p>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------
 // App
 // ------------------------------------------------------------
 export default function App() {
+  // 인앱브라우저 감지 — 즉시 Wall 표시
+  if (isInAppBrowser()) return <InAppBrowserWall />;
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bodyFileInputRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
@@ -998,17 +1124,11 @@ export default function App() {
   }
 
   async function handleSignIn() {
-    if (isInAppBrowser()) {
-      // 인앱브라우저 안내는 오래 표시 (6초)
-      setToast("카카오톡 내 브라우저에서는 로그인이 불가합니다.\n우측 하단 '⋯' → '기본 브라우저로 열기'를 눌러주세요.");
-      setTimeout(() => setToast(null), 6000);
-      return;
-    }
     try {
       await signInWithGoogle();
     } catch (e: unknown) {
-      if (e instanceof Error && e.message === "IN_APP_BROWSER") {
-        showToast("이 브라우저에서는 로그인이 지원되지 않습니다. Chrome 또는 Safari에서 열어주세요.");
+      if (e instanceof Error) {
+        showToast(e.message || "로그인에 실패했습니다. 다시 시도해 주세요.");
       }
     }
   }
