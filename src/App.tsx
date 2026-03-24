@@ -770,7 +770,7 @@ function ProfileModal({
 // ------------------------------------------------------------
 function Toast({ message, onClose }: { message: string; onClose: () => void }) {
   return (
-    <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 bg-gray-900 text-white px-5 py-3 rounded-xl shadow-lg text-sm max-w-xs">
+    <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[100] flex items-center gap-3 bg-gray-900 text-white px-5 py-3 rounded-xl shadow-lg text-sm max-w-xs">
       <span className="whitespace-pre-line">⚠️ {message}</span>
       <button onClick={onClose} className="text-gray-400 hover:text-white shrink-0">
         ✕

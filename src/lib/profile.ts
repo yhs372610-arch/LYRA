@@ -9,8 +9,10 @@ export async function loadProfile(uid: string): Promise<UserProfileData | null> 
 }
 
 export async function saveProfile(uid: string, profile: UserProfileData): Promise<void> {
-  await setDoc(doc(db, "users", uid, "profile", "data"), {
-    ...profile,
-    updatedAt: Date.now(),
-  });
+  // Firestore는 undefined 값을 허용하지 않으므로 제거 후 저장
+  const data = Object.fromEntries(
+    Object.entries({ ...profile, updatedAt: Date.now() })
+      .filter(([, v]) => v !== undefined)
+  );
+  await setDoc(doc(db, "users", uid, "profile", "data"), data);
 }
