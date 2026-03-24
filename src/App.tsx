@@ -1341,7 +1341,6 @@ export default function App() {
       }
 
       const response = await analyzeStyleImage(params);
-      console.log("LYRA 분석 결과:", response);
       setResult(response);
       setTodayCount((c) => c + 1);
 

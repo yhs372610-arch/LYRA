@@ -41,6 +41,22 @@ async function verifyAuth(authHeader: string | undefined): Promise<string | null
   }
 }
 
+// 이미지 생성 함수용: 당일 분석 횟수가 1 이상인 사용자만 허용 (무분별한 반복 호출 방지)
+async function verifyAuthWithUsageCheck(authHeader: string | undefined): Promise<string | null> {
+  if (!authHeader?.startsWith("Bearer ")) return null;
+  try {
+    const decoded = await admin.auth().verifyIdToken(authHeader.slice(7));
+    const uid = decoded.uid;
+    const date = getTodayKST();
+    const usageSnap = await db.doc(`users/${uid}/usage/${date}`).get();
+    const todayCount = usageSnap.exists ? (usageSnap.data()?.count ?? 0) : 0;
+    if (todayCount === 0) return null; // 오늘 분석을 한 번도 하지 않은 경우 차단
+    return uid;
+  } catch {
+    return null;
+  }
+}
+
 // 어드민 Custom Claim 검증
 async function verifyAdmin(authHeader: string | undefined): Promise<string | null> {
   if (!authHeader?.startsWith("Bearer ")) return null;
@@ -81,6 +97,12 @@ async function verifyAndCheckLimit(
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 function validateImageSize(base64: string): boolean {
   return Math.ceil(base64.length * 0.75) <= MAX_IMAGE_BYTES;
+}
+
+// mimeType 화이트리스트 검증
+const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+function validateMimeType(mimeType: string): boolean {
+  return ALLOWED_MIME_TYPES.has(mimeType);
 }
 
 async function incrementUsage(uid: string): Promise<void> {
@@ -274,6 +296,14 @@ export const analyzeStyle = onRequest(
       res.status(413).json({ error_message: "전신 사진 크기가 너무 큽니다. (최대 10MB)" });
       return;
     }
+    if (!validateMimeType(mimeType)) {
+      res.status(400).json({ error_message: "지원하지 않는 이미지 형식입니다." });
+      return;
+    }
+    if (bodyMimeType && !validateMimeType(bodyMimeType)) {
+      res.status(400).json({ error_message: "지원하지 않는 전신 사진 형식입니다." });
+      return;
+    }
 
     const client = new GoogleGenerativeAI(geminiApiKey.value());
     const model = client.getGenerativeModel({
@@ -381,8 +411,8 @@ export const generateHairImage = onRequest(
   async (req, res) => {
     if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
 
-    const uid = await verifyAuth(req.headers.authorization);
-    if (!uid) { res.status(401).json({ error_message: "로그인이 필요합니다." }); return; }
+    const uid = await verifyAuthWithUsageCheck(req.headers.authorization);
+    if (!uid) { res.status(401).json({ error_message: "로그인이 필요하거나 오늘의 분석 기록이 없습니다." }); return; }
 
     const { hairStyleName, actionPlan, gender, personalColor } = req.body as {
       hairStyleName: string;
@@ -417,8 +447,8 @@ export const generateOutfitImage = onRequest(
   async (req, res) => {
     if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
 
-    const uid = await verifyAuth(req.headers.authorization);
-    if (!uid) { res.status(401).json({ error_message: "로그인이 필요합니다." }); return; }
+    const uid = await verifyAuthWithUsageCheck(req.headers.authorization);
+    if (!uid) { res.status(401).json({ error_message: "로그인이 필요하거나 오늘의 분석 기록이 없습니다." }); return; }
 
     const { prompt, bodyImageBase64, bodyMimeType } = req.body as {
       prompt: string;
@@ -485,8 +515,8 @@ export const generateItemImageFn = onRequest(
   async (req, res) => {
     if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
 
-    const uid = await verifyAuth(req.headers.authorization);
-    if (!uid) { res.status(401).json({ error_message: "로그인이 필요합니다." }); return; }
+    const uid = await verifyAuthWithUsageCheck(req.headers.authorization);
+    if (!uid) { res.status(401).json({ error_message: "로그인이 필요하거나 오늘의 분석 기록이 없습니다." }); return; }
 
     const { itemDescription } = req.body as { itemDescription: string };
     const prompt =
