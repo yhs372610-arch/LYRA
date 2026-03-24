@@ -46,5 +46,8 @@ export interface UserProfileData {
   stylingEffort?: StylingEffort;
   avoidHair?: string[];
   avoidFashion?: string[];
+  // 분석 결과 저장 (퍼스널 컬러 직접 수정 포함)
+  personal_color?: string;  // e.g., "여름 쿨" — 분석 결과 또는 직접 수정값
+  face_shape?: string;       // e.g., "둥근형" — 마지막 분석 결과
   updatedAt?: number;
 }

@@ -16,7 +16,13 @@ import { auth, db } from "./lib/firebase";
 import { signInWithGoogle, signOutUser, isInAppBrowser } from "./lib/auth";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
-import { saveAnalysis, loadAnalysisHistory, type AnalysisRecord } from "./lib/history";
+import {
+  saveAnalysis,
+  loadAnalysisHistory,
+  updateAnalysisImages,
+  uploadAnalysisImages,
+  type AnalysisRecord,
+} from "./lib/history";
 import { loadProfile, saveProfile } from "./lib/profile";
 import type { UserProfileData } from "./types/profile";
 import {
@@ -508,6 +514,14 @@ function PersonalColorQuiz({
 // ------------------------------------------------------------
 // ProfileModal — 프로필 설정 모달
 // ------------------------------------------------------------
+const PERSONAL_COLOR_OPTIONS = ["봄 웜", "여름 쿨", "가을 웜", "겨울 쿨"] as const;
+const PERSONAL_COLOR_STYLE: Record<string, string> = {
+  "봄 웜":  "bg-orange-100 border-orange-300 text-orange-700",
+  "여름 쿨": "bg-blue-100 border-blue-300 text-blue-700",
+  "가을 웜": "bg-amber-100 border-amber-400 text-amber-800",
+  "겨울 쿨": "bg-slate-100 border-slate-400 text-slate-700",
+};
+
 function ProfileModal({
   initial,
   gender,
@@ -519,6 +533,7 @@ function ProfileModal({
   onSave: (p: UserProfileData) => void;
   onClose: () => void;
 }) {
+  const [personalColor, setPersonalColor] = useState<string | undefined>(initial?.personal_color);
   const [ageGroup, setAgeGroup] = useState<AgeGroup | undefined>(initial?.ageGroup);
   const [lifestyle, setLifestyle] = useState<Lifestyle | undefined>(initial?.lifestyle);
   const [hairLengthPref, setHairLengthPref] = useState<string | undefined>(initial?.hairLengthPref);
@@ -565,6 +580,46 @@ function ProfileModal({
 
         {/* 스크롤 영역 */}
         <div className="overflow-y-auto overscroll-contain flex-1 px-5 py-5 space-y-6">
+
+          {/* ── 퍼스널 분석 결과 ── */}
+          {(initial?.personal_color || initial?.face_shape) && (
+            <div className="space-y-4">
+              <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest">🎨 퍼스널 분석 결과</h3>
+
+              {initial.personal_color !== undefined && (
+                <div className="space-y-1.5">
+                  <p className="text-xs font-medium text-gray-600">퍼스널 컬러 <span className="font-normal text-gray-400">(분석 결과 · 직접 수정 가능)</span></p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {PERSONAL_COLOR_OPTIONS.map((color) => {
+                      const active = personalColor === color;
+                      return (
+                        <button
+                          key={color}
+                          onClick={() => setPersonalColor(active ? undefined : color)}
+                          className={`px-3 py-2 rounded-xl border-2 text-xs font-semibold transition-all duration-150
+                            ${active ? PERSONAL_COLOR_STYLE[color] + " shadow-sm" : "bg-gray-50 border-gray-200 text-gray-400 hover:border-gray-300"}`}
+                        >
+                          {active ? "✓ " : ""}{color}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {initial.face_shape && (
+                <div className="flex items-center gap-2">
+                  <p className="text-xs font-medium text-gray-600">얼굴형</p>
+                  <span className="px-3 py-1 rounded-full bg-gray-100 text-gray-700 text-xs font-semibold border border-gray-200">
+                    {initial.face_shape}
+                  </span>
+                  <span className="text-[10px] text-gray-400">마지막 분석 기준</span>
+                </div>
+              )}
+
+              <div className="border-t border-gray-100" />
+            </div>
+          )}
 
           {/* ── 기본 정보 ── */}
           <div className="space-y-4">
@@ -697,6 +752,8 @@ function ProfileModal({
               ageGroup, lifestyle, hairLengthPref, hairTexture, hairDamage, stylingEffort,
               avoidHair: avoidHair.length > 0 ? avoidHair : undefined,
               avoidFashion: avoidFashion.length > 0 ? avoidFashion : undefined,
+              personal_color: personalColor || undefined,
+              face_shape: initial?.face_shape || undefined,
             })}
             className="w-full py-3 rounded-xl bg-gray-900 text-white font-bold text-sm hover:bg-gray-700 transition-colors"
           >
@@ -744,6 +801,8 @@ export default function App() {
         ]);
         setTodayCount(usageSnap.exists() ? (usageSnap.data()?.count ?? 0) : 0);
         setSavedProfile(profile);
+        // 저장된 퍼스널 컬러를 분석 기본값으로 자동 로드
+        setCorrectedPersonalColor(profile?.personal_color ?? null);
         if (!profile) setShowProfileBanner(true);
       } else {
         setTodayCount(0);
@@ -819,6 +878,10 @@ export default function App() {
     try {
       await saveProfile(user.uid, profile);
       setSavedProfile(profile);
+      // 프로필에서 퍼스널 컬러 수정 시 현재 세션에도 즉시 반영
+      if (profile.personal_color !== undefined) {
+        setCorrectedPersonalColor(profile.personal_color || null);
+      }
       setShowProfileModal(false);
       setShowProfileBanner(false);
       showToast("프로필이 저장되었습니다. 다음 분석부터 자동 반영됩니다.");
@@ -903,13 +966,19 @@ export default function App() {
     resetImages();
   }
 
-  // 분석 완료 후 이미지 생성 (모두 병렬, non-blocking)
-  function launchImageGenerations(response: LyraSuccessResponse, imageBase64: string, mimeType: string) {
+  // 분석 완료 후 이미지 생성 (모두 병렬, non-blocking) + Storage 업로드
+  function launchImageGenerations(
+    response: LyraSuccessResponse,
+    imageBase64: string,
+    mimeType: string,
+    uid?: string,
+    analysisId?: string | null,
+  ) {
     const { hair, items, imagen_prompt } = response.recommendations;
 
     // 1) 헤어 스타일 합성 이미지 (사용자 사진 기반)
     setHairImageLoading(true);
-    generateHairStyleImage(
+    const hairP = generateHairStyleImage(
       hair.style_name,
       hair.action_plan,
       gender ?? "남성",
@@ -918,30 +987,45 @@ export default function App() {
       mimeType,
     )
       .then(({ imageDataUrl, synthesized }) => {
-        if (imageDataUrl) {
-          setHairImageUrl(imageDataUrl);
-          setHairSynthesized(synthesized);
-        }
+        if (imageDataUrl) { setHairImageUrl(imageDataUrl); setHairSynthesized(synthesized); }
+        return imageDataUrl ?? null;
       })
+      .catch(() => null as string | null)
       .finally(() => setHairImageLoading(false));
 
     // 2) 코디 이미지 (전신 사진 있으면 합성, 없으면 랜덤 모델)
     setOutfitImageLoading(true);
-    const outfitPromise = bodySelectedFile
+    const outfitP = (bodySelectedFile
       ? fileToBase64(bodySelectedFile).then((bodyBase64) =>
           generateOutfitImageVertexAI(imagen_prompt, bodyBase64, bodySelectedFile.type)
         )
-      : generateOutfitImageVertexAI(imagen_prompt);
-    outfitPromise
-      .then((url) => { if (url) setOutfitImageUrl(url); })
+      : generateOutfitImageVertexAI(imagen_prompt)
+    )
+      .then((url) => { if (url) setOutfitImageUrl(url); return url ?? null; })
+      .catch(() => null as string | null)
       .finally(() => setOutfitImageLoading(false));
 
     // 3) 아이템 개별 이미지 (병렬)
     setItemImagesLoading(true);
     setItemImages(new Array(items.point_items.length).fill(null));
-    Promise.all(items.point_items.map((item) => generateItemImage(item)))
-      .then((urls) => setItemImages(urls))
+    const itemsP = Promise.all(items.point_items.map((item) => generateItemImage(item)))
+      .then((urls) => { setItemImages(urls); return urls; })
+      .catch(() => new Array(items.point_items.length).fill(null) as (string | null)[])
       .finally(() => setItemImagesLoading(false));
+
+    // 4) 모든 이미지 완료 후 Storage 업로드 & Firestore 기록 업데이트 (fire-and-forget)
+    if (uid && analysisId) {
+      Promise.all([hairP, outfitP, itemsP])
+        .then(([hairUrl, outfitUrl, itemUrls]) =>
+          uploadAnalysisImages(uid, analysisId, {
+            hair: hairUrl ?? undefined,
+            outfit: outfitUrl ?? undefined,
+            items: itemUrls,
+          })
+        )
+        .then((uploadedUrls) => updateAnalysisImages(uid, analysisId, uploadedUrls))
+        .catch((e) => console.warn("[images] Storage 업로드 실패:", e));
+    }
   }
 
   async function handleAnalyze() {
@@ -993,16 +1077,43 @@ export default function App() {
       setResult(response);
       setTodayCount((c) => c + 1);
 
-      // Firestore에 분석 기록 저장 (비동기, UI 블로킹 없음)
-      saveAnalysis(user.uid, {
-        gender: gender ?? "남성",
-        scenarioLabel: SCENARIOS[scenarioIndex].label,
-        analysis: response.analysis,
-        recommendations: response.recommendations,
-      }).catch((e) => console.warn("[history] 저장 실패:", e));
+      // 퍼스널 컬러 확정값 (수동 수정 > AI 결과)
+      const confirmedColor = correctedPersonalColor ?? response.analysis.personal_color;
+      setCorrectedPersonalColor(confirmedColor);
 
-      // 이미지 생성은 분석 완료 후 병렬 실행 (UI 블로킹 없음)
-      launchImageGenerations(response, imageBase64, mimeType);
+      // 프로필에 퍼스널 컬러/얼굴형 자동 저장 (변경된 경우만)
+      if (
+        confirmedColor !== savedProfile?.personal_color ||
+        response.analysis.face_shape !== savedProfile?.face_shape
+      ) {
+        const updatedProfile: UserProfileData = {
+          ...(savedProfile ?? {}),
+          personal_color: confirmedColor,
+          face_shape: response.analysis.face_shape,
+        };
+        saveProfile(user.uid, updatedProfile)
+          .then(() => {
+            setSavedProfile(updatedProfile);
+            if (!savedProfile?.personal_color) {
+              showToast("퍼스널 컬러·얼굴형이 프로필에 저장되었습니다 ✓");
+            }
+          })
+          .catch((e) => console.warn("[profile] 업데이트 실패:", e));
+      }
+
+      // Firestore에 분석 기록 저장 (비동기)
+      let analysisId: string | null = null;
+      try {
+        analysisId = await saveAnalysis(user.uid, {
+          gender: gender ?? "남성",
+          scenarioLabel: SCENARIOS[scenarioIndex].label,
+          analysis: response.analysis,
+          recommendations: response.recommendations,
+        });
+      } catch (e) { console.warn("[history] 저장 실패:", e); }
+
+      // 이미지 생성 + Storage 업로드 (UI 블로킹 없음)
+      launchImageGenerations(response, imageBase64, mimeType, user.uid, analysisId);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "알 수 없는 오류가 발생했습니다.";
       setError(msg);
@@ -1313,6 +1424,8 @@ export default function App() {
         {/* 프로필 적용 요약 (설정된 경우) */}
         {savedProfile && (() => {
           const tags: string[] = [];
+          if (savedProfile.personal_color) tags.push(savedProfile.personal_color);
+          if (savedProfile.face_shape) tags.push(savedProfile.face_shape);
           if (savedProfile.ageGroup) tags.push(savedProfile.ageGroup);
           if (savedProfile.lifestyle) tags.push(savedProfile.lifestyle);
           if (savedProfile.hairLengthPref && savedProfile.hairLengthPref !== "상관없음") tags.push(`${savedProfile.hairLengthPref} 선호`);
@@ -1387,6 +1500,42 @@ export default function App() {
                   </p>
                   <p className="font-semibold text-gray-800 text-sm">{selectedRecord.scenarioLabel} · {selectedRecord.gender}</p>
                 </div>
+
+                {/* 생성 이미지 썸네일 */}
+                {selectedRecord.imageUrls && (() => {
+                  const { hair, outfit, items } = selectedRecord.imageUrls;
+                  const firstItem = items?.find(Boolean) ?? null;
+                  if (!hair && !outfit && !firstItem) return null;
+                  return (
+                    <div className="grid grid-cols-3 gap-2">
+                      {hair && (
+                        <div className="space-y-1">
+                          <div className="rounded-xl overflow-hidden bg-gray-50 aspect-square">
+                            <img src={hair} alt="헤어" className="w-full h-full object-cover" />
+                          </div>
+                          <p className="text-[10px] text-gray-400 text-center">헤어 합성</p>
+                        </div>
+                      )}
+                      {outfit && (
+                        <div className="space-y-1">
+                          <div className="rounded-xl overflow-hidden bg-gray-50 aspect-square">
+                            <img src={outfit} alt="코디" className="w-full h-full object-contain" />
+                          </div>
+                          <p className="text-[10px] text-gray-400 text-center">코디</p>
+                        </div>
+                      )}
+                      {firstItem && (
+                        <div className="space-y-1">
+                          <div className="rounded-xl overflow-hidden bg-gray-50 aspect-square">
+                            <img src={firstItem} alt="아이템" className="w-full h-full object-cover" />
+                          </div>
+                          <p className="text-[10px] text-gray-400 text-center">아이템</p>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 {/* 분석 결과 */}
                 <div className="bg-gray-50 rounded-xl p-4 space-y-2 text-sm">
                   <div className="flex flex-wrap gap-x-4 gap-y-1">
