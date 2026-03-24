@@ -16,13 +16,16 @@ function getTodayKST() {
 }
 // 토큰 검증만 (사용량 체크 없음 — 이미지 함수용)
 async function verifyAuth(authHeader) {
-    if (!authHeader?.startsWith("Bearer "))
+    if (!authHeader?.startsWith("Bearer ")) {
+        console.warn("[verifyAuth] Authorization 헤더 없음 또는 형식 오류");
         return null;
+    }
     try {
         const decoded = await admin.auth().verifyIdToken(authHeader.slice(7));
         return decoded.uid;
     }
-    catch {
+    catch (e) {
+        console.error("[verifyAuth] verifyIdToken 실패:", e instanceof Error ? e.message : e);
         return null;
     }
 }
@@ -51,14 +54,15 @@ async function verifyAndCheckLimit(authHeader) {
         const date = getTodayKST();
         const [usageSnap, settingsSnap] = await Promise.all([
             db.doc(`users/${uid}/usage/${date}`).get(),
-            db.doc(`users/${uid}/settings`).get(),
+            db.doc(`users/${uid}/settings/data`).get(),
         ]);
         const todayCount = usageSnap.exists ? (usageSnap.data()?.count ?? 0) : 0;
         const customLimit = settingsSnap.exists ? (settingsSnap.data()?.customLimit ?? null) : null;
         const effectiveLimit = customLimit !== null ? customLimit : DAILY_LIMIT;
         return { uid, todayCount, effectiveLimit };
     }
-    catch {
+    catch (e) {
+        console.error("[verifyAndCheckLimit] 실패:", e instanceof Error ? e.message : e);
         return null;
     }
 }
@@ -193,7 +197,7 @@ async function generateImageFromText(apiKey, prompt) {
 // ============================================================
 // 1. 스타일 분석 (Gemini 2.5 Flash)
 // ============================================================
-exports.analyzeStyle = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public" }, async (req, res) => {
+exports.analyzeStyle = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public", serviceAccount: "lyra-491003@appspot.gserviceaccount.com" }, async (req, res) => {
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
         return;
@@ -262,7 +266,7 @@ exports.analyzeStyle = (0, https_1.onRequest)({ secrets: [geminiApiKey], region:
 // ============================================================
 // 2. 헤어 스타일 이미지 합성 (사용자 사진 기반 편집 → 실패 시 참고 이미지)
 // ============================================================
-exports.generateHairImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public" }, async (req, res) => {
+exports.generateHairImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public", serviceAccount: "lyra-491003@appspot.gserviceaccount.com" }, async (req, res) => {
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
         return;
@@ -279,10 +283,12 @@ exports.generateHairImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], re
     }
     // 사용자 사진 기반 헤어 편집 (gemini-2.5-flash-image)
     // 실패 시 다른 사람의 이미지를 보여주지 않기 위해 폴백 이미지 생성 없음
-    const editInstruction = `Edit this person's hair only: apply "${hairStyleName}" hairstyle. ` +
-        `${actionPlan}. ` +
-        `Keep the face, skin tone, expression, clothing, and background exactly the same. ` +
-        `Only modify the hair style and texture.`;
+    const editInstruction = `Hairstyle transformation task: Change ONLY the hair of the person in this photo to "${hairStyleName}". ` +
+        `Styling details: ${actionPlan}. ` +
+        `The new hairstyle must be clearly and dramatically visible — the result should look like a professional salon transformation. ` +
+        `Do NOT make subtle changes; the before/after difference must be obvious. ` +
+        `Preserve exactly (do not alter): face, eyes, skin tone, expression, clothing, accessories, and background. ` +
+        `Output: the same person with a distinctly transformed hairstyle "${hairStyleName}".`;
     const editRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${geminiApiKey.value()}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -308,7 +314,7 @@ exports.generateHairImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], re
 // ============================================================
 // 3. 코디 이미지 생성
 // ============================================================
-exports.generateOutfitImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public" }, async (req, res) => {
+exports.generateOutfitImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public", serviceAccount: "lyra-491003@appspot.gserviceaccount.com" }, async (req, res) => {
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
         return;
@@ -359,7 +365,7 @@ exports.generateOutfitImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], 
 // ============================================================
 // 4. 아이템 이미지 생성
 // ============================================================
-exports.generateItemImageFn = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public" }, async (req, res) => {
+exports.generateItemImageFn = (0, https_1.onRequest)({ secrets: [geminiApiKey], region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public", serviceAccount: "lyra-491003@appspot.gserviceaccount.com" }, async (req, res) => {
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
         return;
@@ -379,7 +385,7 @@ exports.generateItemImageFn = (0, https_1.onRequest)({ secrets: [geminiApiKey], 
 // ============================================================
 // 5. 어드민 — 최초 어드민 등록 / 기존 어드민이 타인 등록
 // ============================================================
-exports.setAdminClaim = (0, https_1.onRequest)({ region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public" }, async (req, res) => {
+exports.setAdminClaim = (0, https_1.onRequest)({ region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public", serviceAccount: "lyra-491003@appspot.gserviceaccount.com" }, async (req, res) => {
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
         return;
@@ -418,7 +424,7 @@ exports.setAdminClaim = (0, https_1.onRequest)({ region: "us-central1", cors: AL
 // ============================================================
 // 6. 어드민 — 유저 목록 조회 (오늘 사용량 + customLimit 포함)
 // ============================================================
-exports.adminGetUsers = (0, https_1.onRequest)({ region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public" }, async (req, res) => {
+exports.adminGetUsers = (0, https_1.onRequest)({ region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public", serviceAccount: "lyra-491003@appspot.gserviceaccount.com" }, async (req, res) => {
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
         return;
@@ -433,7 +439,7 @@ exports.adminGetUsers = (0, https_1.onRequest)({ region: "us-central1", cors: AL
     const users = await Promise.all(listResult.users.map(async (u) => {
         const [usageSnap, settingsSnap] = await Promise.all([
             db.doc(`users/${u.uid}/usage/${today}`).get(),
-            db.doc(`users/${u.uid}/settings`).get(),
+            db.doc(`users/${u.uid}/settings/data`).get(),
         ]);
         return {
             uid: u.uid,
@@ -454,7 +460,7 @@ exports.adminGetUsers = (0, https_1.onRequest)({ region: "us-central1", cors: AL
 // ============================================================
 // 7. 어드민 — 유저 차단 / 해제
 // ============================================================
-exports.adminSetUserDisabled = (0, https_1.onRequest)({ region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public" }, async (req, res) => {
+exports.adminSetUserDisabled = (0, https_1.onRequest)({ region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public", serviceAccount: "lyra-491003@appspot.gserviceaccount.com" }, async (req, res) => {
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
         return;
@@ -475,7 +481,7 @@ exports.adminSetUserDisabled = (0, https_1.onRequest)({ region: "us-central1", c
 // ============================================================
 // 8. 어드민 — 유저 일일 한도 조정 (null = 기본값 복원)
 // ============================================================
-exports.adminSetUserLimit = (0, https_1.onRequest)({ region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public" }, async (req, res) => {
+exports.adminSetUserLimit = (0, https_1.onRequest)({ region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public", serviceAccount: "lyra-491003@appspot.gserviceaccount.com" }, async (req, res) => {
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
         return;
@@ -490,7 +496,7 @@ exports.adminSetUserLimit = (0, https_1.onRequest)({ region: "us-central1", cors
         res.status(400).json({ error: "targetUid 필요" });
         return;
     }
-    const settingsRef = db.doc(`users/${targetUid}/settings`);
+    const settingsRef = db.doc(`users/${targetUid}/settings/data`);
     if (customLimit === null) {
         await settingsRef.set({ customLimit: admin.firestore.FieldValue.delete() }, { merge: true });
     }

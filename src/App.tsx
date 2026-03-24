@@ -107,6 +107,40 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
+/**
+ * 이미지를 Canvas로 JPEG 변환 + 리사이즈 (API 전송용)
+ * - HEIC/PNG/WebP → image/jpeg 정규화 (iOS file.type="" 버그 대응)
+ * - 최대 1600px로 축소 (모바일 대용량 사진 대응)
+ * - 반환: { base64, mimeType: "image/jpeg" }
+ */
+function compressToJpeg(file: File, maxSide = 1600, quality = 0.85): Promise<{ base64: string; mimeType: "image/jpeg" }> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let { width: w, height: h } = img;
+      if (Math.max(w, h) > maxSide) {
+        const r = maxSide / Math.max(w, h);
+        w = Math.round(w * r);
+        h = Math.round(h * r);
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext("2d")!.drawImage(img, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL("image/jpeg", quality);
+      resolve({ base64: dataUrl.split(",")[1], mimeType: "image/jpeg" });
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      // Canvas 실패 시 원본 base64 폴백
+      fileToBase64(file).then(b64 => resolve({ base64: b64, mimeType: "image/jpeg" })).catch(reject);
+    };
+    img.src = url;
+  });
+}
+
 // ------------------------------------------------------------
 // 공통 스켈레톤
 // ------------------------------------------------------------
@@ -686,8 +720,8 @@ export default function App() {
     resetImages();
 
     try {
-      const imageBase64 = await fileToBase64(selectedFile);
-      const mimeType = selectedFile.type as AnalyzeParams["mimeType"];
+      // compressToJpeg: HEIC/PNG/WebP → JPEG 정규화 + 리사이즈 (iOS mimeType 버그 방어)
+      const { base64: imageBase64, mimeType } = await compressToJpeg(selectedFile);
       const scenario = SCENARIOS[scenarioIndex];
       const fashionStyles = styleList
         .filter((s) => selectedStyles.has(s.id))
@@ -702,8 +736,9 @@ export default function App() {
       };
 
       if (bodySelectedFile) {
-        params.bodyImageBase64 = await fileToBase64(bodySelectedFile);
-        params.bodyMimeType = bodySelectedFile.type as AnalyzeParams["bodyMimeType"];
+        const { base64: bodyBase64, mimeType: bodyMime } = await compressToJpeg(bodySelectedFile);
+        params.bodyImageBase64 = bodyBase64;
+        params.bodyMimeType = bodyMime;
       }
 
       const response = await analyzeStyleImage(params);

@@ -324,10 +324,12 @@ export const generateHairImage = onRequest(
     // 사용자 사진 기반 헤어 편집 (gemini-2.5-flash-image)
     // 실패 시 다른 사람의 이미지를 보여주지 않기 위해 폴백 이미지 생성 없음
     const editInstruction =
-      `Edit this person's hair only: apply "${hairStyleName}" hairstyle. ` +
-      `${actionPlan}. ` +
-      `Keep the face, skin tone, expression, clothing, and background exactly the same. ` +
-      `Only modify the hair style and texture.`;
+      `Hairstyle transformation task: Change ONLY the hair of the person in this photo to "${hairStyleName}". ` +
+      `Styling details: ${actionPlan}. ` +
+      `The new hairstyle must be clearly and dramatically visible — the result should look like a professional salon transformation. ` +
+      `Do NOT make subtle changes; the before/after difference must be obvious. ` +
+      `Preserve exactly (do not alter): face, eyes, skin tone, expression, clothing, accessories, and background. ` +
+      `Output: the same person with a distinctly transformed hairstyle "${hairStyleName}".`;
 
     const editRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${geminiApiKey.value()}`, {
       method: "POST",
