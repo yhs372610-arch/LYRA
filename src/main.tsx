@@ -3,11 +3,12 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import AdminPage from './pages/AdminPage.tsx'
+import PrivacyPage from './pages/PrivacyPage.tsx'
 
-const isAdmin = window.location.pathname === '/admin'
+const path = window.location.pathname
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {isAdmin ? <AdminPage /> : <App />}
+    {path === '/admin' ? <AdminPage /> : path === '/privacy' ? <PrivacyPage /> : <App />}
   </StrictMode>,
 )

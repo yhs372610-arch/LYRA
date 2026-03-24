@@ -2061,6 +2061,16 @@ export default function App() {
             </button>
           </div>
         )}
+
+        {/* 푸터 */}
+        <div className="pt-4 pb-2 text-center border-t border-gray-100">
+          <a
+            href="/privacy"
+            className="text-xs text-gray-400 hover:text-gray-600 transition-colors underline"
+          >
+            개인정보처리방침
+          </a>
+        </div>
       </div>
     </div>
   );
