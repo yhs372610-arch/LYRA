@@ -13,7 +13,7 @@ import type {
   AnalyzeParams,
 } from "./types/gemini";
 import { auth, db } from "./lib/firebase";
-import { signInWithGoogle, signOutUser } from "./lib/auth";
+import { signInWithGoogle, signOutUser, isInAppBrowser } from "./lib/auth";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { saveAnalysis, loadAnalysisHistory, type AnalysisRecord } from "./lib/history";
@@ -469,7 +469,7 @@ function PersonalColorQuiz({
 function Toast({ message, onClose }: { message: string; onClose: () => void }) {
   return (
     <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 bg-gray-900 text-white px-5 py-3 rounded-xl shadow-lg text-sm max-w-xs">
-      <span>⚠️ {message}</span>
+      <span className="whitespace-pre-line">⚠️ {message}</span>
       <button onClick={onClose} className="text-gray-400 hover:text-white shrink-0">
         ✕
       </button>
@@ -540,6 +540,22 @@ export default function App() {
   function showToast(msg: string) {
     setToast(msg);
     setTimeout(() => setToast(null), 3000);
+  }
+
+  async function handleSignIn() {
+    if (isInAppBrowser()) {
+      // 인앱브라우저 안내는 오래 표시 (6초)
+      setToast("카카오톡 내 브라우저에서는 로그인이 불가합니다.\n우측 하단 '⋯' → '기본 브라우저로 열기'를 눌러주세요.");
+      setTimeout(() => setToast(null), 6000);
+      return;
+    }
+    try {
+      await signInWithGoogle();
+    } catch (e: unknown) {
+      if (e instanceof Error && e.message === "IN_APP_BROWSER") {
+        showToast("이 브라우저에서는 로그인이 지원되지 않습니다. Chrome 또는 Safari에서 열어주세요.");
+      }
+    }
   }
 
   async function openHistory() {
@@ -760,7 +776,7 @@ export default function App() {
               </div>
             ) : (
               <button
-                onClick={signInWithGoogle}
+                onClick={handleSignIn}
                 className="flex items-center gap-1.5 bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 shadow-sm transition-all"
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24">
@@ -781,7 +797,7 @@ export default function App() {
             <p className="text-sm font-semibold text-blue-800">LYRA를 사용하려면 로그인이 필요합니다</p>
             <p className="text-xs text-blue-600">무료로 하루 {DAILY_LIMIT}회 AI 스타일 분석을 이용하세요</p>
             <button
-              onClick={signInWithGoogle}
+              onClick={handleSignIn}
               className="flex items-center gap-2 mx-auto bg-white border border-blue-200 rounded-xl px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-blue-50 shadow-sm transition-all"
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24">

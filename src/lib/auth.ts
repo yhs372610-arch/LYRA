@@ -3,7 +3,26 @@ import { GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from
 
 const provider = new GoogleAuthProvider();
 
+// 카카오톡, 인스타그램, 페이스북 등 인앱브라우저 감지
+export function isInAppBrowser(): boolean {
+  const ua = navigator.userAgent;
+  return /KAKAOTALK|kakaotalk|Instagram|FBAN|FBAV|Line\/|NaverApp|DaumApp/i.test(ua);
+}
+
 export async function signInWithGoogle() {
+  if (isInAppBrowser()) {
+    // 인앱브라우저에서는 팝업/리다이렉트 모두 실패하므로 외부 브라우저로 유도
+    const currentUrl = window.location.href;
+    // 카카오톡에서 외부 브라우저로 열기 (intent URL)
+    const ua = navigator.userAgent;
+    if (/KAKAOTALK|kakaotalk/i.test(ua)) {
+      // 카카오톡 인앱브라우저 → 외부 브라우저로 열기
+      window.location.href = `kakaotalk://web/openExternal?url=${encodeURIComponent(currentUrl)}`;
+      return;
+    }
+    // 기타 인앱브라우저: 사용자에게 안내 (호출부에서 에러 메시지 표시)
+    throw new Error("IN_APP_BROWSER");
+  }
   await signInWithPopup(auth, provider);
 }
 
