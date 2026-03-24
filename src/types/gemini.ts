@@ -32,9 +32,10 @@ export interface LyraItems {
 // ------------------------------------------------------------
 
 export interface LyraAnalysis {
-  face_shape: string;           // "둥근형"
-  personal_color: string;       // "여름 쿨톤"
-  personal_color_desc: string;  // 위트 있는 소개 멘트
+  face_shape: string;             // "둥근형"
+  personal_color: string;         // "여름 쿨톤"
+  personal_color_desc: string;    // 위트 있는 소개 멘트
+  body_type?: string | null;      // "슬림형" — 전신 사진 있을 때만, 없으면 null
   grooming_beauty_tips: {
     primary: string;    // 여성: "립: 뮤트 로즈" / 남성: "눈썹: 결 따라 정리"
     secondary: string;  // 여성: "섀도우: 브론즈" / 남성: "피부 케어: SPF50"

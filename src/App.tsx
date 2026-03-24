@@ -1547,6 +1547,12 @@ export default function App() {
                       <span className="text-gray-400 text-xs">얼굴형</span>
                       <span className="font-semibold text-gray-800 text-sm">{selectedRecord.analysis.face_shape}</span>
                     </div>
+                    {selectedRecord.analysis.body_type && (
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-gray-400 text-xs">체형</span>
+                        <span className="font-semibold text-gray-800 text-sm">{selectedRecord.analysis.body_type}</span>
+                      </div>
+                    )}
                   </div>
                   <p className="text-gray-500 italic text-xs">{selectedRecord.analysis.personal_color_desc}</p>
                 </div>
@@ -1641,11 +1647,35 @@ export default function App() {
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold text-gray-400">얼굴형</span>
-                  <span className="font-semibold text-gray-900 text-sm">
-                    {result.analysis.face_shape}
-                  </span>
+                  <span className="font-semibold text-gray-900 text-sm">{result.analysis.face_shape}</span>
                 </div>
+                {result.analysis.body_type && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-gray-400">체형</span>
+                    <span className="font-semibold text-gray-900 text-sm">{result.analysis.body_type}</span>
+                  </div>
+                )}
               </div>
+              {/* 계절 컨텍스트 배지 */}
+              {(() => {
+                const month = new Date().getMonth() + 1;
+                const season =
+                  month >= 3 && month <= 5 ? "봄 🌸" :
+                  month >= 6 && month <= 8 ? "여름 ☀️" :
+                  month >= 9 && month <= 11 ? "가을 🍂" : "겨울 ❄️";
+                return (
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 font-medium">
+                      {season} 시즌 소재 기준
+                    </span>
+                    {result.analysis.body_type && (
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-teal-50 text-teal-600 font-medium border border-teal-100">
+                        체형 분석 반영됨
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
               <p className="text-sm text-gray-500 italic">{result.analysis.personal_color_desc}</p>
 
               {/* 퍼스널 컬러 직접 수정 */}

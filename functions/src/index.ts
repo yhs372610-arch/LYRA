@@ -9,10 +9,21 @@ const db = admin.firestore();
 const DAILY_LIMIT = 5;
 
 function getTodayKST(): string {
-  // UTC+9 기준 날짜 (한국 시간)
   const now = new Date();
   const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
   return kst.toISOString().slice(0, 10);
+}
+
+function getSeasonKST(): { label: string; fabrics: string } {
+  const now = new Date();
+  const month = new Date(now.getTime() + 9 * 60 * 60 * 1000).getMonth() + 1;
+  if (month >= 3 && month <= 5)
+    return { label: `봄 (${month}월)`, fabrics: "린넨, 라이트 코튼, 얇은 니트, 쉬폰" };
+  if (month >= 6 && month <= 8)
+    return { label: `여름 (${month}월)`, fabrics: "린넨, 코튼, 실크, 시어서커" };
+  if (month >= 9 && month <= 11)
+    return { label: `가을 (${month}월)`, fabrics: "울 블렌드, 코듀로이, 두꺼운 코튼, 가죽" };
+  return { label: `겨울 (${month}월)`, fabrics: "울, 캐시미어, 두꺼운 니트, 퍼" };
 }
 
 // 토큰 검증만 (사용량 체크 없음 — 이미지 함수용)
@@ -99,8 +110,15 @@ const LYRA_SYSTEM_PROMPT = `
 # 분석 메커니즘
 1. **퍼스널 컬러:** 봄 웜, 여름 쿨, 가을 웜, 겨울 쿨 4가지로 분류.
 2. **얼굴형:** 둥근형, 각진형, 달걀형, 긴형 등.
-3. **체형:** 마른형, 통통형, 근육형, 평균 등 (가능한 경우).
+3. **체형 (전신 사진 제공 시 필수 분석):**
+   - 슬림형: 레이어드 룩, 볼륨감 아이템으로 존재감 부여
+   - 통통형: 세로선 강조, 딥 컬러 상하의, 슬림핏 슬랙스
+   - 근육형: 스트레이트 핏, 소재 중심의 클린 룩
+   - 상체발달형: V넥 또는 딥 네크라인, 하의에 포인트
+   - 하체발달형: 볼륨감 있는 상의, 다크 하의
+   - 평균형: 자유롭게, 퍼스널 컬러와 TPO 최우선
 4. **TPO 분석:** 사용자가 선택한 구체적인 상황을 반영합니다.
+5. **계절 소재:** 전달된 현재 계절에 맞는 소재를 fashion.items에 반드시 반영.
 
 # 3-레이어 스타일링 로직
 
@@ -150,6 +168,7 @@ const LYRA_SYSTEM_PROMPT = `
     "personal_color": "봄 웜/여름 쿨/가을 웜/겨울 쿨",
     "personal_color_desc": "위트 있는 설명",
     "face_shape": "분석된 얼굴형",
+    "body_type": "체형 분석 결과 (전신 사진 있을 때만 — 예: 슬림형, 통통형, 근육형 등. 없으면 반드시 null)",
     "grooming_beauty_tips": {
       "primary": "레이블 포함",
       "secondary": "레이블 포함"
@@ -313,13 +332,19 @@ export const analyzeStyle = onRequest(
       ? `\n\n👗 사용자 선호 패션 스타일: [${fashionStyles.join(", ")}]\n이 스타일 감성을 패션 레이어에 최대한 반영하되, TPO 규칙과 퍼스널 컬러 원칙 안에서 조화시키세요.`
       : "";
 
+    const { label: seasonLabel, fabrics: seasonFabrics } = getSeasonKST();
+    const seasonLine =
+      `\n\n🌿 현재 계절: ${seasonLabel}` +
+      `\n- 이 계절에 맞는 소재(${seasonFabrics})를 fashion.items에 반드시 반영하세요.` +
+      `\n- lyra_intro에도 계절감이 자연스럽게 녹아들게 작성하세요.`;
+
     const bodyPhotoLine = bodyImageBase64
-      ? `\n\n📷 두 번째 사진(전신)이 제공되었습니다. 전신 사진으로 체형을 정확히 분석하여 패션 레이어에 반영하세요.`
-      : `\n\n📷 얼굴/상반신 사진만 제공되었습니다. 체형은 "미제공"으로 처리하고 퍼스널 컬러와 TPO 중심으로 추천하세요.`;
+      ? `\n\n📷 두 번째 사진(전신)이 제공되었습니다. 전신 사진으로 체형을 상세히 분석하여 analysis.body_type에 구체적으로 기록하고(예: "슬림형", "통통형", "근육형", "상체발달형", "하체발달형", "평균형"), 패션 레이어에 체형 보완 스타일링을 반드시 반영하세요.`
+      : `\n\n📷 얼굴/상반신 사진만 제공되었습니다. analysis.body_type은 반드시 null로 설정하고, 퍼스널 컬러와 TPO 중심으로 추천하세요.`;
 
     const userText =
       `[현재 상황(TPO)]\n- 카테고리: ${scenario.category}\n- 세부 상황: ${scenario.sub_category}` +
-      profileInfo + genderLine + constraintLine + stylesLine + bodyPhotoLine +
+      profileInfo + genderLine + constraintLine + stylesLine + seasonLine + bodyPhotoLine +
       `\n\n위 사진을 3-레이어(헤어/패션/아이템)로 분석하고 지정된 JSON 형식으로만 응답하세요.`;
 
     const contentParts: Parameters<typeof model.generateContent>[0] = [
