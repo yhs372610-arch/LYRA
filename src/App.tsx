@@ -897,6 +897,8 @@ function Toast({ message, onClose }: { message: string; onClose: () => void }) {
 export default function App() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bodyFileInputRef = useRef<HTMLInputElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const historyRef = useRef<HTMLDivElement>(null);
 
   // ── 인증 상태 ──
   const [user, setUser] = useState<User | null>(null);
@@ -968,6 +970,24 @@ export default function App() {
 
   const theme = gender ? GENDER_THEME[gender] : DEFAULT_THEME;
   const styleList = gender ? FASHION_STYLES[gender] : [];
+
+  // 분석 결과 나오면 결과 섹션으로 자동 스크롤
+  useEffect(() => {
+    if (result) {
+      setTimeout(() => {
+        resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 100);
+    }
+  }, [result]);
+
+  // 기록 패널 열리면 기록 섹션으로 자동 스크롤
+  useEffect(() => {
+    if (showHistory) {
+      setTimeout(() => {
+        historyRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 100);
+    }
+  }, [showHistory]);
 
   function showToast(msg: string) {
     setToast(msg);
@@ -1723,7 +1743,7 @@ export default function App() {
 
         {/* ─── 히스토리 패널 ─── */}
         {showHistory && (
-          <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
+          <div ref={historyRef} className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
               <p className="font-bold text-gray-800 text-sm">🕐 내 분석 기록</p>
               <button
@@ -1887,7 +1907,7 @@ export default function App() {
 
         {/* ─── 분석 결과 ─── */}
         {result && (
-          <div className="space-y-5 pt-2">
+          <div ref={resultRef} className="space-y-5 pt-2">
             {/* 퍼스널 분석 리포트 */}
             <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm space-y-3">
               <SectionHeader icon="🔍" title="퍼스널 분석 리포트" accent="text-gray-800" />
