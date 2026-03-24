@@ -89,6 +89,15 @@ export interface AnalyzeParams {
     face_shape?: string;
     body_type?: string;
     personal_color?: string;
+    // 프로필 확장 필드
+    ageGroup?: string;
+    lifestyle?: string;
+    hairLengthPref?: string;
+    hairTexture?: string;
+    hairDamage?: string;
+    stylingEffort?: string;
+    avoidHair?: string[];
+    avoidFashion?: string[];
   };
   fashionStyles?: string[];  // 사용자 선호 패션 스타일 (e.g. ["미니멀", "아메카지"])
 }

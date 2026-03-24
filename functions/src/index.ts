@@ -230,7 +230,20 @@ export const analyzeStyle = onRequest(
       bodyImageBase64?: string;
       bodyMimeType?: string;
       scenario: { category: string; sub_category: string };
-      userProfile?: { gender?: string; face_shape?: string; body_type?: string; personal_color?: string };
+      userProfile?: {
+        gender?: string;
+        face_shape?: string;
+        body_type?: string;
+        personal_color?: string;
+        ageGroup?: string;
+        lifestyle?: string;
+        hairLengthPref?: string;
+        hairTexture?: string;
+        hairDamage?: string;
+        stylingEffort?: string;
+        avoidHair?: string[];
+        avoidFashion?: string[];
+      };
       fashionStyles?: string[];
     };
 
@@ -254,8 +267,47 @@ export const analyzeStyle = onRequest(
       : "";
 
     const profileInfo = userProfile
-      ? `\n[기존 프로필]\n- 성별: ${userProfile.gender ?? "미제공"}\n- 얼굴형: ${userProfile.face_shape ?? "미제공"}\n- 체형: ${userProfile.body_type ?? "미제공"}\n- 퍼스널 컬러: ${userProfile.personal_color ?? "미제공"}`
+      ? (() => {
+          const lines = [
+            `- 성별: ${userProfile.gender ?? "미제공"}`,
+            `- 나이대: ${userProfile.ageGroup ?? "미제공"}`,
+            `- 라이프스타일: ${userProfile.lifestyle ?? "미제공"}`,
+            `- 퍼스널 컬러: ${userProfile.personal_color ?? "미제공"}`,
+            `- 선호 머리 길이: ${userProfile.hairLengthPref ?? "미제공"}`,
+            `- 현재 모질: ${userProfile.hairTexture ?? "미제공"}`,
+            `- 모발 상태: ${userProfile.hairDamage ?? "미제공"}`,
+            `- 스타일링 관리: ${userProfile.stylingEffort ?? "미제공"}`,
+          ];
+          if (userProfile.avoidHair?.length)
+            lines.push(`- 헤어 제약: ${userProfile.avoidHair.join(", ")}`);
+          if (userProfile.avoidFashion?.length)
+            lines.push(`- 패션 제약: ${userProfile.avoidFashion.join(", ")}`);
+          return `\n[사용자 프로필]\n${lines.join("\n")}`;
+        })()
       : "";
+
+    // 프로필 기반 제약사항 — 반드시 준수
+    const constraintLine = (() => {
+      if (!userProfile) return "";
+      const c: string[] = [];
+      if (userProfile.hairLengthPref && userProfile.hairLengthPref !== "상관없음")
+        c.push(`헤어 style_name은 반드시 "${userProfile.hairLengthPref}" 길이 범위 안에서 추천하세요.`);
+      if (userProfile.ageGroup)
+        c.push(`나이대 [${userProfile.ageGroup}]에 어울리는 스타일과 트렌드를 우선하세요.`);
+      if (userProfile.lifestyle)
+        c.push(`[${userProfile.lifestyle}] 라이프스타일에 맞는 실용적 스타일을 반영하세요.`);
+      if (userProfile.hairDamage && userProfile.hairDamage !== "건강")
+        c.push(`모발이 "${userProfile.hairDamage}" 상태이므로 추가 펌·탈색 추천 시 반드시 주의사항을 명시하세요.`);
+      if (userProfile.stylingEffort === "로우 메인터넌스")
+        c.push(`자연건조 또는 5분 이내 연출 가능한 헤어를 우선 추천하세요.`);
+      if (userProfile.avoidHair?.length)
+        c.push(`다음 헤어 시술/스타일은 절대 추천 금지: ${userProfile.avoidHair.join(", ")}`);
+      if (userProfile.avoidFashion?.length)
+        c.push(`다음 패션 아이템은 절대 추천 금지: ${userProfile.avoidFashion.join(", ")}`);
+      return c.length > 0
+        ? `\n\n⚠️ 프로필 기반 제약사항 (반드시 준수):\n${c.map((s) => `- ${s}`).join("\n")}`
+        : "";
+    })();
 
     const stylesLine = fashionStyles?.length
       ? `\n\n👗 사용자 선호 패션 스타일: [${fashionStyles.join(", ")}]\n이 스타일 감성을 패션 레이어에 최대한 반영하되, TPO 규칙과 퍼스널 컬러 원칙 안에서 조화시키세요.`
@@ -267,7 +319,7 @@ export const analyzeStyle = onRequest(
 
     const userText =
       `[현재 상황(TPO)]\n- 카테고리: ${scenario.category}\n- 세부 상황: ${scenario.sub_category}` +
-      profileInfo + genderLine + stylesLine + bodyPhotoLine +
+      profileInfo + genderLine + constraintLine + stylesLine + bodyPhotoLine +
       `\n\n위 사진을 3-레이어(헤어/패션/아이템)로 분석하고 지정된 JSON 형식으로만 응답하세요.`;
 
     const contentParts: Parameters<typeof model.generateContent>[0] = [

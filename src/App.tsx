@@ -17,6 +17,14 @@ import { signInWithGoogle, signOutUser, isInAppBrowser } from "./lib/auth";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { saveAnalysis, loadAnalysisHistory, type AnalysisRecord } from "./lib/history";
+import { loadProfile, saveProfile } from "./lib/profile";
+import type { UserProfileData } from "./types/profile";
+import {
+  AGE_GROUPS, LIFESTYLES, HAIR_LENGTH_MAP,
+  HAIR_TEXTURES, HAIR_DAMAGES, STYLING_EFFORTS,
+  AVOID_HAIR_OPTIONS, AVOID_FASHION_OPTIONS,
+  type AgeGroup, type Lifestyle, type HairTexture, type HairDamage, type StylingEffort,
+} from "./types/profile";
 
 const DAILY_LIMIT = 5;
 
@@ -498,6 +506,203 @@ function PersonalColorQuiz({
 }
 
 // ------------------------------------------------------------
+// ProfileModal — 프로필 설정 모달
+// ------------------------------------------------------------
+function ProfileModal({
+  initial,
+  gender,
+  onSave,
+  onClose,
+}: {
+  initial: UserProfileData | null;
+  gender: "남성" | "여성" | null;
+  onSave: (p: UserProfileData) => void;
+  onClose: () => void;
+}) {
+  const [ageGroup, setAgeGroup] = useState<AgeGroup | undefined>(initial?.ageGroup);
+  const [lifestyle, setLifestyle] = useState<Lifestyle | undefined>(initial?.lifestyle);
+  const [hairLengthPref, setHairLengthPref] = useState<string | undefined>(initial?.hairLengthPref);
+  const [hairTexture, setHairTexture] = useState<HairTexture | undefined>(initial?.hairTexture);
+  const [hairDamage, setHairDamage] = useState<HairDamage | undefined>(initial?.hairDamage);
+  const [stylingEffort, setStylingEffort] = useState<StylingEffort | undefined>(initial?.stylingEffort);
+  const [avoidHair, setAvoidHair] = useState<string[]>(initial?.avoidHair ?? []);
+  const [avoidFashion, setAvoidFashion] = useState<string[]>(initial?.avoidFashion ?? []);
+
+  const hairLengthOptions = HAIR_LENGTH_MAP[gender ?? "default"];
+
+  function toggleAvoid(list: string[], setList: (v: string[]) => void, item: string) {
+    setList(list.includes(item) ? list.filter((i) => i !== item) : [...list, item]);
+  }
+
+  // 칩 버튼 공용 스타일
+  function chipCls(active: boolean, color: "gray" | "amber" | "red" = "gray") {
+    const base = "px-3 py-1.5 rounded-full text-xs font-semibold border-2 transition-all";
+    if (color === "amber")
+      return `${base} ${active ? "bg-amber-500 border-amber-500 text-white" : "bg-white border-gray-200 text-gray-600 hover:border-amber-300"}`;
+    if (color === "red")
+      return `${base} ${active ? "bg-red-500 border-red-500 text-white" : "bg-white border-gray-200 text-gray-600 hover:border-red-300"}`;
+    return `${base} ${active ? "bg-gray-900 border-gray-900 text-white" : "bg-white border-gray-200 text-gray-600 hover:border-gray-400"}`;
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[90vh] flex flex-col shadow-2xl">
+
+        {/* 헤더 */}
+        <div className="flex items-start justify-between px-5 pt-5 pb-4 border-b border-gray-100">
+          <div>
+            <h2 className="font-bold text-gray-900 text-base">내 프로필</h2>
+            <p className="text-xs text-gray-400 mt-0.5">설정한 내용이 분석에 자동 반영됩니다 · 언제든 수정 가능</p>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none mt-0.5">✕</button>
+        </div>
+
+        {/* 스크롤 영역 */}
+        <div className="overflow-y-auto flex-1 px-5 py-5 space-y-6">
+
+          {/* ── 기본 정보 ── */}
+          <div className="space-y-4">
+            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest">👤 기본 정보</h3>
+
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-gray-600">나이대</p>
+              <div className="flex flex-wrap gap-2">
+                {AGE_GROUPS.map((age) => (
+                  <button key={age} onClick={() => setAgeGroup(ageGroup === age ? undefined : age)}
+                    className={chipCls(ageGroup === age)}>
+                    {age}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-gray-600">직업 / 라이프스타일</p>
+              <div className="grid grid-cols-3 gap-2">
+                {LIFESTYLES.map((ls) => (
+                  <button key={ls} onClick={() => setLifestyle(lifestyle === ls ? undefined : ls)}
+                    className={`py-2 px-1 rounded-xl text-xs font-semibold border-2 transition-all text-center
+                      ${lifestyle === ls ? "bg-gray-900 border-gray-900 text-white" : "bg-white border-gray-200 text-gray-600 hover:border-gray-400"}`}>
+                    {ls}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="border-t border-gray-100" />
+
+          {/* ── 헤어 선호 ── */}
+          <div className="space-y-4">
+            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest">✂️ 헤어 선호</h3>
+
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-gray-600">선호 머리 길이</p>
+              {!gender && <p className="text-[10px] text-gray-400">분석 화면에서 성별을 선택하면 더 정확한 옵션이 표시됩니다</p>}
+              <div className="flex flex-wrap gap-2">
+                {hairLengthOptions.map((len) => (
+                  <button key={len} onClick={() => setHairLengthPref(hairLengthPref === len ? undefined : len)}
+                    className={chipCls(hairLengthPref === len, "amber")}>
+                    {len}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-gray-600">현재 모질</p>
+              <div className="flex gap-2">
+                {HAIR_TEXTURES.map((t) => (
+                  <button key={t} onClick={() => setHairTexture(hairTexture === t ? undefined : t)}
+                    className={`flex-1 py-2 rounded-xl text-xs font-semibold border-2 transition-all
+                      ${hairTexture === t ? "bg-amber-500 border-amber-500 text-white" : "bg-white border-gray-200 text-gray-600 hover:border-amber-300"}`}>
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-gray-600">모발 상태</p>
+              <div className="flex gap-2">
+                {HAIR_DAMAGES.map((d) => (
+                  <button key={d} onClick={() => setHairDamage(hairDamage === d ? undefined : d)}
+                    className={`flex-1 py-1.5 rounded-xl text-xs font-semibold border-2 transition-all text-center leading-tight px-1
+                      ${hairDamage === d ? "bg-amber-500 border-amber-500 text-white" : "bg-white border-gray-200 text-gray-600 hover:border-amber-300"}`}>
+                    {d}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-gray-600">스타일링 관리 난이도</p>
+              <div className="grid grid-cols-3 gap-2">
+                {STYLING_EFFORTS.map(({ label, desc }) => (
+                  <button key={label} onClick={() => setStylingEffort(stylingEffort === label ? undefined : label)}
+                    className={`py-2.5 px-1 rounded-xl border-2 transition-all text-center
+                      ${stylingEffort === label ? "bg-amber-500 border-amber-500 text-white" : "bg-white border-gray-200 text-gray-600 hover:border-amber-300"}`}>
+                    <p className="text-xs font-semibold leading-tight">{label}</p>
+                    <p className={`text-[10px] mt-0.5 leading-tight ${stylingEffort === label ? "text-white/80" : "text-gray-400"}`}>{desc}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="border-t border-gray-100" />
+
+          {/* ── 추천 제외 ── */}
+          <div className="space-y-4">
+            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest">🚫 추천에서 제외할 것</h3>
+
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-gray-600">헤어</p>
+              <div className="flex flex-wrap gap-2">
+                {AVOID_HAIR_OPTIONS.map((item) => (
+                  <button key={item} onClick={() => toggleAvoid(avoidHair, setAvoidHair, item)}
+                    className={chipCls(avoidHair.includes(item), "red")}>
+                    {avoidHair.includes(item) ? "✓ " : ""}{item}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-gray-600">패션</p>
+              <div className="flex flex-wrap gap-2">
+                {AVOID_FASHION_OPTIONS.map((item) => (
+                  <button key={item} onClick={() => toggleAvoid(avoidFashion, setAvoidFashion, item)}
+                    className={chipCls(avoidFashion.includes(item), "red")}>
+                    {avoidFashion.includes(item) ? "✓ " : ""}{item}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="h-2" /> {/* 하단 여백 */}
+        </div>
+
+        {/* 저장 버튼 */}
+        <div className="px-5 py-4 border-t border-gray-100">
+          <button
+            onClick={() => onSave({
+              ageGroup, lifestyle, hairLengthPref, hairTexture, hairDamage, stylingEffort,
+              avoidHair: avoidHair.length > 0 ? avoidHair : undefined,
+              avoidFashion: avoidFashion.length > 0 ? avoidFashion : undefined,
+            })}
+            className="w-full py-3 rounded-xl bg-gray-900 text-white font-bold text-sm hover:bg-gray-700 transition-colors"
+          >
+            저장하기
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------
 // Toast
 // ------------------------------------------------------------
 function Toast({ message, onClose }: { message: string; onClose: () => void }) {
@@ -527,11 +732,17 @@ export default function App() {
     const unsub = onAuthStateChanged(auth, async (u) => {
       setUser(u);
       if (u) {
-        const ref = doc(db, "users", u.uid, "usage", getTodayKST());
-        const snap = await getDoc(ref);
-        setTodayCount(snap.exists() ? (snap.data()?.count ?? 0) : 0);
+        const [usageSnap, profile] = await Promise.all([
+          getDoc(doc(db, "users", u.uid, "usage", getTodayKST())),
+          loadProfile(u.uid),
+        ]);
+        setTodayCount(usageSnap.exists() ? (usageSnap.data()?.count ?? 0) : 0);
+        setSavedProfile(profile);
+        if (!profile) setShowProfileBanner(true);
       } else {
         setTodayCount(0);
+        setSavedProfile(null);
+        setShowProfileBanner(false);
       }
       setAuthLoading(false);
     });
@@ -552,6 +763,11 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [result, setResult] = useState<LyraSuccessResponse | null>(null);
+
+  // ── 프로필 상태 ──
+  const [savedProfile, setSavedProfile] = useState<UserProfileData | null>(null);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [showProfileBanner, setShowProfileBanner] = useState(false);
 
   // ── 히스토리 상태 ──
   const [showHistory, setShowHistory] = useState(false);
@@ -589,6 +805,20 @@ export default function App() {
       if (e instanceof Error && e.message === "IN_APP_BROWSER") {
         showToast("이 브라우저에서는 로그인이 지원되지 않습니다. Chrome 또는 Safari에서 열어주세요.");
       }
+    }
+  }
+
+  async function handleSaveProfile(profile: UserProfileData) {
+    if (!user) return;
+    try {
+      await saveProfile(user.uid, profile);
+      setSavedProfile(profile);
+      setShowProfileModal(false);
+      setShowProfileBanner(false);
+      showToast("프로필이 저장되었습니다. 다음 분석부터 자동 반영됩니다.");
+    } catch (e) {
+      console.error("[profile] 저장 실패:", e);
+      showToast("프로필 저장에 실패했습니다. 다시 시도해 주세요.");
     }
   }
 
@@ -731,7 +961,18 @@ export default function App() {
         imageBase64,
         mimeType,
         scenario: { category: scenario.category, sub_category: scenario.sub_category },
-        userProfile: { gender, personal_color: correctedPersonalColor ?? undefined },
+        userProfile: {
+          gender,
+          personal_color: correctedPersonalColor ?? undefined,
+          ...(savedProfile?.ageGroup      && { ageGroup:       savedProfile.ageGroup }),
+          ...(savedProfile?.lifestyle     && { lifestyle:      savedProfile.lifestyle }),
+          ...(savedProfile?.hairLengthPref && { hairLengthPref: savedProfile.hairLengthPref }),
+          ...(savedProfile?.hairTexture   && { hairTexture:    savedProfile.hairTexture }),
+          ...(savedProfile?.hairDamage    && { hairDamage:     savedProfile.hairDamage }),
+          ...(savedProfile?.stylingEffort && { stylingEffort:  savedProfile.stylingEffort }),
+          ...(savedProfile?.avoidHair?.length  && { avoidHair:    savedProfile.avoidHair }),
+          ...(savedProfile?.avoidFashion?.length && { avoidFashion: savedProfile.avoidFashion }),
+        },
         fashionStyles,
       };
 
@@ -768,6 +1009,14 @@ export default function App() {
   return (
     <div className="min-h-screen bg-gray-50 py-10 px-4">
       {toast && <Toast message={toast} onClose={() => setToast(null)} />}
+      {showProfileModal && (
+        <ProfileModal
+          initial={savedProfile}
+          gender={gender}
+          onSave={handleSaveProfile}
+          onClose={() => setShowProfileModal(false)}
+        />
+      )}
 
       <div className="max-w-2xl mx-auto space-y-5">
         {/* 헤더 — flex 3열: [기록] [LYRA 타이틀] [유저정보] */}
@@ -797,9 +1046,21 @@ export default function App() {
             {authLoading ? null : user ? (
               <div className="flex flex-col items-end gap-1">
                 <div className="flex items-center gap-1">
-                  {user.photoURL && (
-                    <img src={user.photoURL} alt="profile" className="w-7 h-7 rounded-full border border-gray-200 shrink-0" />
-                  )}
+                  {/* 아바타 — 클릭 시 프로필 모달 */}
+                  <button
+                    onClick={() => setShowProfileModal(true)}
+                    className="relative shrink-0"
+                    title="프로필 설정"
+                  >
+                    {user.photoURL
+                      ? <img src={user.photoURL} alt="profile" className="w-7 h-7 rounded-full border border-gray-200" />
+                      : <div className="w-7 h-7 rounded-full bg-gray-200 flex items-center justify-center text-xs text-gray-500">👤</div>
+                    }
+                    {/* 프로필 미설정 시 빨간 점 표시 */}
+                    {!savedProfile && (
+                      <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-red-400 rounded-full border border-white" />
+                    )}
+                  </button>
                   <button
                     onClick={signOutUser}
                     className="text-[10px] text-gray-400 hover:text-gray-600 border border-gray-200 rounded-lg px-1.5 py-1 whitespace-nowrap"
@@ -827,6 +1088,20 @@ export default function App() {
             )}
           </div>
         </div>
+
+        {/* 프로필 미설정 배너 (최초 로그인 시) */}
+        {showProfileBanner && user && !savedProfile && (
+          <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-4 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-gray-800">프로필을 설정하면 더 정확한 추천을 받을 수 있어요</p>
+              <p className="text-xs text-gray-500 mt-0.5">나이대 · 선호 헤어 길이 · 피하고 싶은 것 등</p>
+            </div>
+            <div className="flex gap-2 shrink-0">
+              <button onClick={() => setShowProfileBanner(false)} className="text-xs text-gray-400 whitespace-nowrap">나중에</button>
+              <button onClick={() => setShowProfileModal(true)} className="text-xs font-bold text-amber-600 whitespace-nowrap">설정하기 →</button>
+            </div>
+          </div>
+        )}
 
         {/* 로그인 안내 배너 (비로그인 시) */}
         {!authLoading && !user && (
@@ -1028,6 +1303,28 @@ export default function App() {
             ))}
           </select>
         </div>
+
+        {/* 프로필 적용 요약 (설정된 경우) */}
+        {savedProfile && (() => {
+          const tags: string[] = [];
+          if (savedProfile.ageGroup) tags.push(savedProfile.ageGroup);
+          if (savedProfile.lifestyle) tags.push(savedProfile.lifestyle);
+          if (savedProfile.hairLengthPref && savedProfile.hairLengthPref !== "상관없음") tags.push(`${savedProfile.hairLengthPref} 선호`);
+          if (savedProfile.avoidHair?.length || savedProfile.avoidFashion?.length)
+            tags.push(`제외 ${(savedProfile.avoidHair?.length ?? 0) + (savedProfile.avoidFashion?.length ?? 0)}개`);
+          if (tags.length === 0) return null;
+          return (
+            <div className="flex items-center justify-between bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[10px] font-bold text-amber-600">✦ 프로필 적용 중</span>
+                {tags.map((t) => (
+                  <span key={t} className="text-[10px] bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full">{t}</span>
+                ))}
+              </div>
+              <button onClick={() => setShowProfileModal(true)} className="text-[10px] text-amber-500 hover:text-amber-700 font-medium whitespace-nowrap ml-2">수정</button>
+            </div>
+          );
+        })()}
 
         {/* 분석 버튼 */}
         <button

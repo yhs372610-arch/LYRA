@@ -15,6 +15,10 @@ service cloud.firestore {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow write: if false;
     }
+    // 사용자 프로필 (나이대, 헤어 선호 등) — 본인만 읽기/쓰기 가능
+    match /users/{uid}/profile/data {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
     // adminConfig — 클라이언트 접근 전면 차단 (Cloud Function Admin SDK만 접근)
     match /adminConfig/{doc} {
       allow read, write: if false;
