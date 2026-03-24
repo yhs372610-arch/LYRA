@@ -208,44 +208,29 @@ function HairCard({
   hair,
   imageUrl,
   imageLoading,
-  synthesized,
-  originalPhotoUrl,
 }: {
   hair: LyraHair;
   imageUrl: string | null;
   imageLoading: boolean;
-  synthesized: boolean;
-  originalPhotoUrl: string | null;
 }) {
-  // 합성 성공: imageUrl + synthesized=true
-  // 합성 실패: imageUrl=null, synthesized=false → 원본 사진 표시
-  const displayUrl = imageUrl ?? (synthesized ? null : originalPhotoUrl);
-  const isSynthesized = imageUrl !== null && synthesized;
-  const isOriginalFallback = !isSynthesized && displayUrl !== null && !imageLoading;
-
   return (
     <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
       {/* 헤어 이미지 영역 */}
-      {(imageLoading || displayUrl) && (
+      {(imageLoading || imageUrl) && (
         <div className="p-4 pb-0 relative">
           {imageLoading ? (
-            <ImageSkeleton aspectRatio="aspect-[4/5]" message="헤어 합성 중..." />
+            <ImageSkeleton aspectRatio="aspect-[4/5]" message="헤어스타일 이미지 생성 중..." />
           ) : (
-            displayUrl && (
+            imageUrl && (
               <>
                 <img
-                  src={displayUrl}
-                  alt="헤어 미리보기"
+                  src={imageUrl}
+                  alt="추천 헤어스타일 참고 이미지"
                   className="w-full rounded-xl object-cover"
                 />
                 <span className="absolute top-3 right-3 bg-black/50 text-white text-[10px] px-2 py-1 rounded-full">
-                  {isSynthesized ? "헤어 합성 미리보기" : "내 사진 기준 추천"}
+                  추천 헤어스타일 참고
                 </span>
-                {isOriginalFallback && (
-                  <div className="absolute bottom-3 left-3 right-3 bg-black/60 text-white text-[11px] rounded-lg px-3 py-2 text-center leading-relaxed">
-                    ✂️ 아래 추천 헤어를 미용실에서 참고해보세요
-                  </div>
-                )}
               </>
             )
           )}
@@ -962,7 +947,6 @@ export default function App() {
   // 섹션별 독립 이미지 상태
   const [hairImageUrl, setHairImageUrl] = useState<string | null>(null);
   const [hairImageLoading, setHairImageLoading] = useState(false);
-  const [hairSynthesized, setHairSynthesized] = useState(false);
   const [outfitImageUrl, setOutfitImageUrl] = useState<string | null>(null);
   const [outfitImageLoading, setOutfitImageLoading] = useState(false);
   const [itemImages, setItemImages] = useState<(string | null)[]>([]);
@@ -1076,7 +1060,6 @@ export default function App() {
   function resetImages() {
     setHairImageUrl(null);
     setHairImageLoading(false);
-    setHairSynthesized(false);
     setOutfitImageUrl(null);
     setOutfitImageLoading(false);
     setItemImages([]);
@@ -1106,25 +1089,21 @@ export default function App() {
   // 분석 완료 후 이미지 생성 (모두 병렬, non-blocking) + Storage 업로드
   function launchImageGenerations(
     response: LyraSuccessResponse,
-    imageBase64: string,
-    mimeType: string,
     uid?: string,
     analysisId?: string | null,
   ) {
     const { hair, items, imagen_prompt } = response.recommendations;
 
-    // 1) 헤어 스타일 합성 이미지 (사용자 사진 기반)
+    // 1) 헤어스타일 참고 이미지 (텍스트→이미지 생성)
     setHairImageLoading(true);
     const hairP = generateHairStyleImage(
       hair.style_name,
       hair.action_plan,
       gender ?? "남성",
       response.analysis.personal_color,
-      imageBase64,
-      mimeType,
     )
-      .then(({ imageDataUrl, synthesized }) => {
-        if (imageDataUrl) { setHairImageUrl(imageDataUrl); setHairSynthesized(synthesized); }
+      .then(({ imageDataUrl }) => {
+        if (imageDataUrl) { setHairImageUrl(imageDataUrl); }
         return imageDataUrl ?? null;
       })
       .catch(() => null as string | null)
@@ -1383,7 +1362,7 @@ export default function App() {
       } catch (e) { console.warn("[history] 저장 실패:", e); }
 
       // 이미지 생성 + Storage 업로드 (UI 블로킹 없음)
-      launchImageGenerations(response, imageBase64, mimeType, user.uid, analysisId);
+      launchImageGenerations(response, user.uid, analysisId);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "알 수 없는 오류가 발생했습니다.";
       setError(msg);
@@ -1415,7 +1394,7 @@ export default function App() {
         {/* 헤더 — flex 3열: [기록] [LYRA 타이틀] [유저정보] */}
         <div className="flex items-center gap-2">
           {/* 좌측: 기록 버튼 (로그인 시) 또는 spacer */}
-          <div className="flex-none w-14">
+          <div className="flex-none">
             {!authLoading && user && (
               <button
                 onClick={openHistory}
@@ -1435,7 +1414,7 @@ export default function App() {
           </div>
 
           {/* 우측: 로그인 영역 */}
-          <div className="flex-none w-14 flex justify-end">
+          <div className="flex-none flex justify-end">
             {authLoading ? null : user ? (
               <div className="flex flex-col items-end gap-1">
                 <div className="flex items-center gap-1">
@@ -2028,8 +2007,6 @@ export default function App() {
               hair={result.recommendations.hair}
               imageUrl={hairImageUrl}
               imageLoading={hairImageLoading}
-              synthesized={hairSynthesized}
-              originalPhotoUrl={previewUrl}
             />
 
             {/* Layer 2 — 패션 (코디 이미지 포함) */}

@@ -384,57 +384,28 @@ export const generateHairImage = onRequest(
     const uid = await verifyAuth(req.headers.authorization);
     if (!uid) { res.status(401).json({ error_message: "로그인이 필요합니다." }); return; }
 
-    const { hairStyleName, actionPlan, gender, personalColor, imageBase64, mimeType } = req.body as {
+    const { hairStyleName, actionPlan, gender, personalColor } = req.body as {
       hairStyleName: string;
       actionPlan: string;
       gender: string;
       personalColor: string;
-      imageBase64: string;
-      mimeType: string;
     };
 
-    if (!validateImageSize(imageBase64)) {
-      res.status(413).json({ error_message: "이미지 크기가 너무 큽니다. (최대 10MB)" });
-      return;
-    }
+    // 텍스트→이미지: 헤어스타일 참고 이미지 생성 (안전 필터 우회, 안정적 품질 확보)
+    const modelGender = gender === "여성" ? "Korean woman" : "Korean man";
+    const prompt =
+      `Professional hair salon lookbook photo. ` +
+      `Subject: ${modelGender} model with "${hairStyleName}" hairstyle. ` +
+      `Styling: ${actionPlan}. ` +
+      `Hair is the clear focal point — show the hairstyle in full, beautiful detail with excellent definition. ` +
+      `Personal color tone: ${personalColor}. ` +
+      `Framing: close-up portrait, face and full hair visible, front-facing. ` +
+      `Background: clean white or soft light studio. Natural, flattering lighting. ` +
+      `Style: high-quality salon portfolio photograph, realistic, professional.`;
 
-    // 사용자 사진 기반 헤어 편집 (gemini-2.5-flash-image)
-    // 실패 시 다른 사람의 이미지를 보여주지 않기 위해 폴백 이미지 생성 없음
-    const editInstruction =
-      `Hairstyle transformation task: Change ONLY the hair of the person in this photo to "${hairStyleName}". ` +
-      `Styling details: ${actionPlan}. ` +
-      `The new hairstyle must be clearly and dramatically visible — the result should look like a professional salon transformation. ` +
-      `Do NOT make subtle changes; the before/after difference must be obvious. ` +
-      `Preserve exactly (do not alter): face, eyes, skin tone, expression, clothing, accessories, and background. ` +
-      `Output: the same person with a distinctly transformed hairstyle "${hairStyleName}".`;
-
-    const editRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${geminiApiKey.value()}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [
-          { inlineData: { mimeType, data: imageBase64 } },
-          { text: editInstruction },
-        ]}],
-        generationConfig: { responseModalities: ["IMAGE"] },
-      }),
-    });
-
-    const editData = await editRes.json() as {
-      candidates?: Array<{ content: { parts: Array<{ inlineData?: { mimeType: string; data: string } }> } }>;
-      error?: { message: string };
-    };
-
-    const editPart = editData.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
-    if (editRes.ok && !editData.error && editPart?.inlineData) {
-      res.json({ imageDataUrl: `data:${editPart.inlineData.mimeType};base64,${editPart.inlineData.data}`, synthesized: true });
-      return;
-    }
-
-    // 합성 실패 시: 다른 사람 이미지를 보여주지 않고 null 반환
-    // 프론트엔드에서 사용자 원본 사진을 표시하도록 처리
-    console.warn("[generateHairImage] 헤어 합성 실패 (null 반환):", editData.error?.message);
-    res.json({ imageDataUrl: null, synthesized: false });
+    const imageDataUrl = await generateImageFromText(geminiApiKey.value(), prompt);
+    console.log("[generateHairImage] 참고 이미지 생성:", imageDataUrl ? "성공" : "실패");
+    res.json({ imageDataUrl, synthesized: false });
   }
 );
 
