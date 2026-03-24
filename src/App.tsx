@@ -1287,22 +1287,28 @@ export default function App() {
 
   const SERVICE_URL = "https://lyra-491003.web.app";
 
-  // 서비스 URL 공유
-  async function handleShareService() {
-    setShowServiceShareMenu(false);
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: "LYRA — AI 이미지 컨설턴트",
-          text: "AI가 퍼스널 컬러·얼굴형·체형을 분석해서 헤어·패션·아이템을 3-레이어로 추천해줘요 ✨",
-          url: SERVICE_URL,
-        });
-        return;
-      } catch {
-        // 취소 또는 미지원 → 드롭다운 표시
-      }
-    }
+  function shareToX(text: string, url: string) {
+    const encoded = encodeURIComponent(text);
+    const encodedUrl = encodeURIComponent(url);
+    window.open(`https://x.com/intent/tweet?text=${encoded}&url=${encodedUrl}`, "_blank", "noopener");
+  }
+
+  // 서비스 URL 공유 — 항상 메뉴 표시 (모바일/PC 동일)
+  function handleShareService() {
     setShowServiceShareMenu((v) => !v);
+    setShowResultShareMenu(false);
+  }
+
+  async function shareServiceViaApp() {
+    setShowServiceShareMenu(false);
+    if (!navigator.share) { showToast("이 브라우저에서는 앱 공유가 지원되지 않습니다."); return; }
+    try {
+      await navigator.share({
+        title: "LYRA — AI 이미지 컨설턴트",
+        text: "AI가 퍼스널 컬러·얼굴형·체형을 분석해서 헤어·패션·아이템을 3-레이어로 추천해줘요 ✨",
+        url: SERVICE_URL,
+      });
+    } catch { /* 취소 */ }
   }
 
   function copyServiceLink() {
@@ -1312,46 +1318,44 @@ export default function App() {
     setShowServiceShareMenu(false);
   }
 
-  function shareToX(text: string, url: string) {
-    const encoded = encodeURIComponent(text);
-    const encodedUrl = encodeURIComponent(url);
-    window.open(`https://x.com/intent/tweet?text=${encoded}&url=${encodedUrl}`, "_blank", "noopener");
+  // 결과 공유 — 항상 메뉴 표시 후 옵션 선택 (모바일/PC 동일)
+  async function handleShareResult() {
+    if (!result) return;
+    setShowResultShareMenu((v) => !v);
+    setShowServiceShareMenu(false);
   }
 
-  // 결과 이미지 공유 (canvas → blob → navigator.share or download)
-  async function handleShareResult() {
+  async function shareResultViaApp() {
     if (!result) return;
     setShowResultShareMenu(false);
     setCardGenerating(true);
     try {
       const pngDataUrl = await buildShareCardDataUrl();
       if (!pngDataUrl) { showToast("카드 생성에 실패했습니다."); return; }
+      if (!navigator.share) { showToast("이 브라우저에서는 앱 공유가 지원되지 않습니다."); return; }
 
-      // 모바일 파일 공유 지원 확인
-      if (navigator.share) {
-        const blob = await (await fetch(pngDataUrl)).blob();
-        const file = new File([blob], "LYRA_스타일리포트.png", { type: "image/png" });
-        const canShareFile = navigator.canShare?.({ files: [file] });
-        if (canShareFile) {
+      const blob = await (await fetch(pngDataUrl)).blob();
+      const file = new File([blob], "LYRA_스타일리포트.png", { type: "image/png" });
+      const canShareFile = navigator.canShare?.({ files: [file] });
+      if (canShareFile) {
+        try {
           await navigator.share({
             title: "LYRA 스타일 분석 결과",
             text: `${result.analysis.personal_color} · ${result.analysis.face_shape} — LYRA가 분석한 나의 스타일 ✨`,
             files: [file],
           });
           return;
-        }
-        // 파일 공유 미지원 → URL만 공유
-        try {
-          await navigator.share({
-            title: "LYRA 스타일 분석 결과",
-            text: `${result.analysis.personal_color} · ${result.analysis.face_shape} — LYRA가 분석한 나의 스타일 ✨`,
-            url: SERVICE_URL,
-          });
-          return;
-        } catch { /* 취소 */ }
+        } catch { /* 취소 또는 실패 → URL 공유로 폴백 */ }
       }
-      // PC / 공유 불가 → 메뉴 표시
-      setShowResultShareMenu(true);
+      // 파일 공유 미지원 → URL만 공유
+      try {
+        await navigator.share({
+          title: "LYRA 스타일 분석 결과",
+          text: `${result.analysis.personal_color} · ${result.analysis.face_shape} — LYRA가 분석한 나의 스타일 ✨`,
+          url: SERVICE_URL,
+        });
+        return;
+      } catch { /* 취소 */ }
     } catch (e) {
       console.error("[shareResult]", e);
       showToast("공유에 실패했습니다.");
@@ -1598,9 +1602,17 @@ export default function App() {
             >
               📤 공유
             </button>
-            {/* PC용 서비스 공유 드롭다운 */}
+            {/* 서비스 공유 드롭다운 */}
             {showServiceShareMenu && (
-              <div className="absolute top-full left-0 mt-1 z-50 bg-white border border-gray-200 rounded-xl shadow-lg py-1 min-w-[140px]">
+              <div className="absolute top-full left-0 mt-1 z-50 bg-white border border-gray-200 rounded-xl shadow-lg py-1 min-w-[160px]">
+                {('share' in navigator) && (
+                  <button
+                    onClick={shareServiceViaApp}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 hover:bg-gray-50"
+                  >
+                    📲 앱으로 공유
+                  </button>
+                )}
                 <button
                   onClick={copyServiceLink}
                   className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 hover:bg-gray-50"
@@ -2271,6 +2283,14 @@ export default function App() {
               {showResultShareMenu && result && (
                 <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-50 bg-white border border-gray-200 rounded-xl shadow-lg py-1 min-w-[180px]">
                   <p className="px-3 py-1.5 text-[10px] text-gray-400 font-semibold uppercase tracking-wide border-b border-gray-100">공유 방법 선택</p>
+                  {('share' in navigator) && (
+                    <button
+                      onClick={shareResultViaApp}
+                      className="w-full flex items-center gap-2 px-3 py-2.5 text-xs text-gray-700 hover:bg-gray-50"
+                    >
+                      📲 앱으로 공유
+                    </button>
+                  )}
                   <button
                     onClick={() => {
                       const text = `퍼스널컬러 ${result.analysis.personal_color} · ${result.analysis.face_shape} — LYRA가 분석한 나의 스타일 ✨`;
