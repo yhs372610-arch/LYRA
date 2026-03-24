@@ -528,6 +528,12 @@ function ProfileModal({
   const [avoidHair, setAvoidHair] = useState<string[]>(initial?.avoidHair ?? []);
   const [avoidFashion, setAvoidFashion] = useState<string[]>(initial?.avoidFashion ?? []);
 
+  // 모달 열려 있는 동안 배경 스크롤 잠금
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = ""; };
+  }, []);
+
   const hairLengthOptions = HAIR_LENGTH_MAP[gender ?? "default"];
 
   function toggleAvoid(list: string[], setList: (v: string[]) => void, item: string) {
@@ -558,7 +564,7 @@ function ProfileModal({
         </div>
 
         {/* 스크롤 영역 */}
-        <div className="overflow-y-auto flex-1 px-5 py-5 space-y-6">
+        <div className="overflow-y-auto overscroll-contain flex-1 px-5 py-5 space-y-6">
 
           {/* ── 기본 정보 ── */}
           <div className="space-y-4">
