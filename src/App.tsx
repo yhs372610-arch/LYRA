@@ -766,6 +766,118 @@ function ProfileModal({
 }
 
 // ------------------------------------------------------------
+// Canvas 텍스트 줄바꿈 헬퍼 (한글 문자 단위 처리)
+// ------------------------------------------------------------
+function wrapText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  lineHeight: number,
+  maxLines = 3,
+): number {
+  let line = "";
+  let currentY = y;
+  let lineCount = 0;
+  for (const char of text) {
+    const test = line + char;
+    if (ctx.measureText(test).width > maxWidth) {
+      if (lineCount >= maxLines - 1) {
+        while (ctx.measureText(line + "…").width > maxWidth && line.length > 0)
+          line = line.slice(0, -1);
+        ctx.fillText(line + "…", x, currentY);
+        return currentY + lineHeight;
+      }
+      ctx.fillText(line, x, currentY);
+      line = char;
+      currentY += lineHeight;
+      lineCount++;
+    } else {
+      line = test;
+    }
+  }
+  if (line) { ctx.fillText(line, x, currentY); currentY += lineHeight; }
+  return currentY;
+}
+
+// ------------------------------------------------------------
+// OnboardingModal — 최초 로그인 시 3단계 온보딩
+// ------------------------------------------------------------
+const ONBOARDING_STEPS = [
+  {
+    emoji: "✨",
+    title: "LYRA에 오신 걸 환영합니다",
+    desc: "사진 한 장으로 퍼스널 컬러·얼굴형을 분석하고\n헤어·패션·아이템까지 3-레이어로 추천해드려요.",
+    sub: "AI 이미지 컨설턴트",
+  },
+  {
+    emoji: "📸",
+    title: "이렇게 찍으면 더 정확해요",
+    desc: "자연광 앞에서 필터 없이 정면 사진을 찍어주세요.\n진한 색조 화장이나 역광은 정확도를 떨어뜨려요.",
+    sub: "퍼스널 컬러 분석 팁",
+  },
+  {
+    emoji: "⚡",
+    title: "프로필을 설정하면 더 좋아요",
+    desc: "나이대·선호 헤어·라이프스타일을 입력하면\nAI가 나에게 딱 맞는 추천을 해드립니다.",
+    sub: "프로필 설정은 언제든 수정 가능",
+  },
+];
+
+function OnboardingModal({ onClose }: { onClose: () => void }) {
+  const [step, setStep] = useState(0);
+  const isLast = step === ONBOARDING_STEPS.length - 1;
+  const { emoji, title, desc, sub } = ONBOARDING_STEPS[step];
+
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = ""; };
+  }, []);
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-6">
+      <div className="bg-white w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden">
+        {/* 상단 컬러 영역 */}
+        <div className="bg-gradient-to-br from-gray-900 to-gray-700 px-8 pt-10 pb-8 text-center space-y-3">
+          <p className="text-5xl">{emoji}</p>
+          <p className="text-white font-bold text-lg leading-tight">{title}</p>
+          <p className="text-gray-400 text-xs">{sub}</p>
+        </div>
+
+        {/* 설명 */}
+        <div className="px-8 py-6 text-center">
+          <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-line">{desc}</p>
+        </div>
+
+        {/* 진행 점 */}
+        <div className="flex justify-center gap-1.5 pb-4">
+          {ONBOARDING_STEPS.map((_, i) => (
+            <div key={i} className={`rounded-full transition-all ${i === step ? "w-4 h-1.5 bg-gray-900" : "w-1.5 h-1.5 bg-gray-200"}`} />
+          ))}
+        </div>
+
+        {/* 버튼 */}
+        <div className="px-6 pb-6 flex gap-2">
+          {step > 0 && (
+            <button onClick={() => setStep(step - 1)}
+              className="flex-1 py-3 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-colors">
+              이전
+            </button>
+          )}
+          <button
+            onClick={() => { if (isLast) onClose(); else setStep(step + 1); }}
+            className="flex-1 py-3 rounded-xl bg-gray-900 text-white text-sm font-bold hover:bg-gray-700 transition-colors"
+          >
+            {isLast ? "시작하기 →" : "다음"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------
 // Toast
 // ------------------------------------------------------------
 function Toast({ message, onClose }: { message: string; onClose: () => void }) {
@@ -801,9 +913,10 @@ export default function App() {
         ]);
         setTodayCount(usageSnap.exists() ? (usageSnap.data()?.count ?? 0) : 0);
         setSavedProfile(profile);
-        // 저장된 퍼스널 컬러를 분석 기본값으로 자동 로드
         setCorrectedPersonalColor(profile?.personal_color ?? null);
         if (!profile) setShowProfileBanner(true);
+        // 최초 로그인 시 온보딩 표시
+        if (!localStorage.getItem("lyra_onboarded")) setShowOnboarding(true);
       } else {
         setTodayCount(0);
         setSavedProfile(null);
@@ -833,6 +946,10 @@ export default function App() {
   const [savedProfile, setSavedProfile] = useState<UserProfileData | null>(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showProfileBanner, setShowProfileBanner] = useState(false);
+
+  // ── 공유 카드 / 온보딩 상태 ──
+  const [cardGenerating, setCardGenerating] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
 
   // ── 히스토리 상태 ──
   const [showHistory, setShowHistory] = useState(false);
@@ -1028,6 +1145,139 @@ export default function App() {
     }
   }
 
+  async function generateShareCard() {
+    if (!result) return;
+    setCardGenerating(true);
+    try {
+      const W = 800, H = 980, SCALE = 2, PAD = 48;
+      const canvas = document.createElement("canvas");
+      canvas.width = W * SCALE; canvas.height = H * SCALE;
+      const ctx = canvas.getContext("2d")!;
+      ctx.scale(SCALE, SCALE);
+      const FONT = "Pretendard, -apple-system, BlinkMacSystemFont, sans-serif";
+      const isWomen = gender === "여성";
+      const primary = isWomen ? "#f43f5e" : "#2563eb";
+      const primaryDark = isWomen ? "#be123c" : "#1e40af";
+      const INNER = W - PAD * 2;
+
+      // ── 배경
+      ctx.fillStyle = "#f9fafb"; ctx.fillRect(0, 0, W, H);
+
+      // ── 헤더 그라디언트
+      const grad = ctx.createLinearGradient(0, 0, W, 180);
+      grad.addColorStop(0, primary); grad.addColorStop(1, primaryDark);
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, W, 180);
+
+      ctx.fillStyle = "#fff";
+      ctx.font = `bold 52px ${FONT}`; ctx.fillText("LYRA", PAD, 76);
+      ctx.font = `20px ${FONT}`; ctx.fillStyle = "rgba(255,255,255,0.85)";
+      ctx.fillText("AI 이미지 컨설턴트 — 스타일 분석 리포트", PAD, 114);
+      ctx.font = `13px ${FONT}`; ctx.fillStyle = "rgba(255,255,255,0.6)";
+      const dateStr = new Date().toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric" });
+      ctx.fillText(dateStr, PAD, 148);
+      const tpoLabel = SCENARIOS[scenarioIndex].label;
+      const tpoW = ctx.measureText(tpoLabel).width;
+      ctx.fillText(tpoLabel, W - PAD - tpoW, 148);
+
+      // ── 퍼스널 컬러 pill 그리기 헬퍼
+      const pillBg: Record<string, string> = { "봄 웜": "#f97316", "여름 쿨": "#3b82f6", "가을 웜": "#d97706", "겨울 쿨": "#475569" };
+      const drawPill = (text: string, px: number, py: number, bg: string, fg = "#fff") => {
+        ctx.font = `bold 13px ${FONT}`;
+        const tw = ctx.measureText(text).width;
+        const pw = tw + 24;
+        ctx.beginPath();
+        ctx.roundRect(px, py, pw, 30, 15);
+        ctx.fillStyle = bg; ctx.fill();
+        ctx.fillStyle = fg; ctx.fillText(text, px + 12, py + 20);
+        return pw + 8;
+      };
+
+      let y = 200;
+      const displayColor = correctedPersonalColor ?? result.analysis.personal_color;
+      let px = PAD;
+      px += drawPill(`● ${displayColor}`, px, y, pillBg[displayColor] ?? "#888");
+      px += drawPill(result.analysis.face_shape, px, y, "#374151");
+      if (result.analysis.body_type) drawPill(result.analysis.body_type, px, y, "#0d9488");
+      y += 46;
+
+      ctx.font = `italic 15px ${FONT}`; ctx.fillStyle = "#6b7280";
+      y = wrapText(ctx, result.analysis.personal_color_desc, PAD, y, INNER, 23, 2);
+      y += 8;
+
+      ctx.fillStyle = "#e5e7eb"; ctx.fillRect(PAD, y, INNER, 1); y += 20;
+
+      ctx.font = `500 17px ${FONT}`; ctx.fillStyle = "#111827";
+      y = wrapText(ctx, `"${result.recommendations.lyra_intro}"`, PAD, y, INNER, 26, 2);
+      y += 16;
+
+      // ── 섹션 카드 그리기 헬퍼
+      const drawCard = (cardY: number, cardH: number, bg: string) => {
+        ctx.beginPath();
+        ctx.roundRect(PAD, cardY, INNER, cardH, 14);
+        ctx.fillStyle = bg; ctx.fill();
+      };
+      const CP = 20; // card padding
+
+      // 헤어 카드
+      drawCard(y, 174, "#fffbeb");
+      let cy = y + CP;
+      ctx.font = `bold 11px ${FONT}`; ctx.fillStyle = "#d97706";
+      ctx.fillText("✂️  헤어스타일 레이어  ·  Layer 1", PAD + CP, cy + 11); cy += 26;
+      ctx.font = `bold 18px ${FONT}`; ctx.fillStyle = "#111827";
+      ctx.fillText(result.recommendations.hair.style_name, PAD + CP, cy + 14); cy += 26;
+      ctx.font = `14px ${FONT}`; ctx.fillStyle = "#374151";
+      cy = wrapText(ctx, result.recommendations.hair.action_plan, PAD + CP, cy, INNER - CP * 2, 20, 2);
+      ctx.font = `italic 13px ${FONT}`; ctx.fillStyle = "#92400e";
+      wrapText(ctx, `💡 ${result.recommendations.hair.wow_reason}`, PAD + CP, cy + 2, INNER - CP * 2, 19, 2);
+      y += 174 + 12;
+
+      // 패션 카드
+      drawCard(y, 210, "#f9fafb");
+      cy = y + CP;
+      ctx.font = `bold 11px ${FONT}`; ctx.fillStyle = "#374151";
+      ctx.fillText(`${isWomen ? "👗" : "👔"}  메인 패션 레이어  ·  Layer 2`, PAD + CP, cy + 11); cy += 26;
+      ctx.font = `bold 18px ${FONT}`; ctx.fillStyle = "#111827";
+      ctx.fillText(result.recommendations.fashion.style_name, PAD + CP, cy + 14); cy += 28;
+      ctx.font = `14px ${FONT}`; ctx.fillStyle = "#374151";
+      for (const item of result.recommendations.fashion.items.slice(0, 3)) {
+        ctx.fillText(`• ${item}`, PAD + CP + 4, cy); cy += 20;
+      }
+      cy += 4;
+      ctx.font = `italic 13px ${FONT}`; ctx.fillStyle = "#7c3aed";
+      wrapText(ctx, `✨ ${result.recommendations.fashion.wow_reason}`, PAD + CP, cy, INNER - CP * 2, 19, 2);
+      y += 210 + 12;
+
+      // 아이템 카드
+      drawCard(y, 88, "#f0fdf4");
+      cy = y + CP;
+      ctx.font = `bold 11px ${FONT}`; ctx.fillStyle = "#059669";
+      ctx.fillText("💎  포인트 아이템 레이어  ·  Layer 3", PAD + CP, cy + 11); cy += 26;
+      ctx.font = `14px ${FONT}`; ctx.fillStyle = "#374151";
+      wrapText(ctx, result.recommendations.items.point_items.slice(0, 3).join("  /  "), PAD + CP, cy, INNER - CP * 2, 20, 2);
+      y += 88 + 20;
+
+      // ── 푸터
+      ctx.fillStyle = "#e5e7eb"; ctx.fillRect(0, y, W, 1); y += 18;
+      ctx.font = `bold 15px ${FONT}`; ctx.fillStyle = primary; ctx.fillText("LYRA", PAD, y + 14);
+      ctx.font = `13px ${FONT}`; ctx.fillStyle = "#9ca3af"; ctx.fillText("lyra-491003.web.app", PAD + 56, y + 14);
+      const month = new Date().getMonth() + 1;
+      const seasonLabel = month >= 3 && month <= 5 ? "🌸 봄" : month >= 6 && month <= 8 ? "☀️ 여름" : month >= 9 && month <= 11 ? "🍂 가을" : "❄️ 겨울";
+      const sw = ctx.measureText(seasonLabel).width;
+      ctx.fillText(seasonLabel, W - PAD - sw, y + 14);
+
+      const link = document.createElement("a");
+      link.download = `LYRA_스타일리포트_${new Date().toISOString().slice(0, 10)}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+      showToast("이미지로 저장되었습니다 ✓");
+    } catch (e) {
+      console.error("[shareCard]", e);
+      showToast("카드 생성에 실패했습니다.");
+    } finally {
+      setCardGenerating(false);
+    }
+  }
+
   async function handleAnalyze() {
     if (!user) { showToast("Google 로그인이 필요합니다."); return; }
     if (todayCount >= DAILY_LIMIT) { showToast(`오늘 무료 분석 횟수(${DAILY_LIMIT}회)를 모두 사용했습니다.`); return; }
@@ -1126,6 +1376,12 @@ export default function App() {
   return (
     <div className="min-h-screen bg-gray-50 py-10 px-4">
       {toast && <Toast message={toast} onClose={() => setToast(null)} />}
+      {showOnboarding && (
+        <OnboardingModal onClose={() => {
+          localStorage.setItem("lyra_onboarded", "1");
+          setShowOnboarding(false);
+        }} />
+      )}
       {showProfileModal && (
         <ProfileModal
           initial={savedProfile}
@@ -1770,6 +2026,24 @@ export default function App() {
               itemImages={itemImages}
               itemImagesLoading={itemImagesLoading}
             />
+
+            {/* 공유 카드 저장 버튼 */}
+            <button
+              onClick={generateShareCard}
+              disabled={cardGenerating}
+              className="w-full py-3.5 rounded-xl border-2 border-gray-200 bg-white text-sm font-semibold text-gray-600 hover:border-gray-400 hover:bg-gray-50 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+              {cardGenerating ? (
+                <>
+                  <span className="inline-block w-4 h-4 border-2 border-gray-300 border-t-gray-600 rounded-full animate-spin" />
+                  카드 생성 중...
+                </>
+              ) : (
+                <>
+                  <span>📥</span> 결과 이미지로 저장
+                </>
+              )}
+            </button>
           </div>
         )}
       </div>
