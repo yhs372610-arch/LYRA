@@ -1082,6 +1082,8 @@ export default function App() {
   // ── 공유 카드 / 온보딩 상태 ──
   const [cardGenerating, setCardGenerating] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showServiceShareMenu, setShowServiceShareMenu] = useState(false);
+  const [showResultShareMenu, setShowResultShareMenu] = useState(false);
 
   // ── 히스토리 상태 ──
   const [showHistory, setShowHistory] = useState(false);
@@ -1283,9 +1285,84 @@ export default function App() {
     }
   }
 
-  async function generateShareCard() {
+  const SERVICE_URL = "https://lyra-491003.web.app";
+
+  // 서비스 URL 공유
+  async function handleShareService() {
+    setShowServiceShareMenu(false);
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: "LYRA — AI 이미지 컨설턴트",
+          text: "AI가 퍼스널 컬러·얼굴형·체형을 분석해서 헤어·패션·아이템을 3-레이어로 추천해줘요 ✨",
+          url: SERVICE_URL,
+        });
+        return;
+      } catch {
+        // 취소 또는 미지원 → 드롭다운 표시
+      }
+    }
+    setShowServiceShareMenu((v) => !v);
+  }
+
+  function copyServiceLink() {
+    navigator.clipboard?.writeText(SERVICE_URL)
+      .then(() => showToast("링크가 복사되었습니다 ✓"))
+      .catch(() => showToast("복사에 실패했습니다."));
+    setShowServiceShareMenu(false);
+  }
+
+  function shareToX(text: string, url: string) {
+    const encoded = encodeURIComponent(text);
+    const encodedUrl = encodeURIComponent(url);
+    window.open(`https://x.com/intent/tweet?text=${encoded}&url=${encodedUrl}`, "_blank", "noopener");
+  }
+
+  // 결과 이미지 공유 (canvas → blob → navigator.share or download)
+  async function handleShareResult() {
     if (!result) return;
+    setShowResultShareMenu(false);
     setCardGenerating(true);
+    try {
+      const pngDataUrl = await buildShareCardDataUrl();
+      if (!pngDataUrl) { showToast("카드 생성에 실패했습니다."); return; }
+
+      // 모바일 파일 공유 지원 확인
+      if (navigator.share) {
+        const blob = await (await fetch(pngDataUrl)).blob();
+        const file = new File([blob], "LYRA_스타일리포트.png", { type: "image/png" });
+        const canShareFile = navigator.canShare?.({ files: [file] });
+        if (canShareFile) {
+          await navigator.share({
+            title: "LYRA 스타일 분석 결과",
+            text: `${result.analysis.personal_color} · ${result.analysis.face_shape} — LYRA가 분석한 나의 스타일 ✨`,
+            files: [file],
+          });
+          return;
+        }
+        // 파일 공유 미지원 → URL만 공유
+        try {
+          await navigator.share({
+            title: "LYRA 스타일 분석 결과",
+            text: `${result.analysis.personal_color} · ${result.analysis.face_shape} — LYRA가 분석한 나의 스타일 ✨`,
+            url: SERVICE_URL,
+          });
+          return;
+        } catch { /* 취소 */ }
+      }
+      // PC / 공유 불가 → 메뉴 표시
+      setShowResultShareMenu(true);
+    } catch (e) {
+      console.error("[shareResult]", e);
+      showToast("공유에 실패했습니다.");
+    } finally {
+      setCardGenerating(false);
+    }
+  }
+
+  // canvas PNG DataURL 빌더 (generateShareCard와 공통)
+  async function buildShareCardDataUrl(): Promise<string | null> {
+    if (!result) return null;
     try {
       const W = 800, H = 980, SCALE = 2, PAD = 48;
       const canvas = document.createElement("canvas");
@@ -1298,10 +1375,7 @@ export default function App() {
       const primaryDark = isWomen ? "#be123c" : "#1e40af";
       const INNER = W - PAD * 2;
 
-      // ── 배경
       ctx.fillStyle = "#f9fafb"; ctx.fillRect(0, 0, W, H);
-
-      // ── 헤더 그라디언트
       const grad = ctx.createLinearGradient(0, 0, W, 180);
       grad.addColorStop(0, primary); grad.addColorStop(1, primaryDark);
       ctx.fillStyle = grad; ctx.fillRect(0, 0, W, 180);
@@ -1317,85 +1391,49 @@ export default function App() {
       const tpoW = ctx.measureText(tpoLabel).width;
       ctx.fillText(tpoLabel, W - PAD - tpoW, 148);
 
-      // ── 퍼스널 컬러 pill 그리기 헬퍼
       const pillBg: Record<string, string> = { "봄 웜": "#f97316", "여름 쿨": "#3b82f6", "가을 웜": "#d97706", "겨울 쿨": "#475569" };
       const drawPill = (text: string, px: number, py: number, bg: string, fg = "#fff") => {
         ctx.font = `bold 13px ${FONT}`;
         const tw = ctx.measureText(text).width;
-        const pw = tw + 24;
-        ctx.beginPath();
-        ctx.roundRect(px, py, pw, 30, 15);
-        ctx.fillStyle = bg; ctx.fill();
-        ctx.fillStyle = fg; ctx.fillText(text, px + 12, py + 20);
-        return pw + 8;
+        const ph = 26, pr = 13, paddingX = 14;
+        ctx.fillStyle = bg;
+        ctx.beginPath(); ctx.roundRect(px, py - ph / 2, tw + paddingX * 2, ph, pr); ctx.fill();
+        ctx.fillStyle = fg; ctx.fillText(text, px + paddingX, py + 5);
+        return tw + paddingX * 2 + 8;
       };
 
       let y = 200;
-      const displayColor = correctedPersonalColor ?? result.analysis.personal_color;
-      let px = PAD;
-      px += drawPill(`● ${displayColor}`, px, y, pillBg[displayColor] ?? "#888");
-      px += drawPill(result.analysis.face_shape, px, y, "#374151");
-      if (result.analysis.body_type) drawPill(result.analysis.body_type, px, y, "#0d9488");
-      y += 46;
-
-      ctx.font = `italic 15px ${FONT}`; ctx.fillStyle = "#6b7280";
-      y = wrapText(ctx, result.analysis.personal_color_desc, PAD, y, INNER, 23, 2);
-      y += 8;
+      ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = "#6b7280"; ctx.fillText("PERSONAL ANALYSIS", PAD, y); y += 24;
+      const pc = result.analysis.personal_color;
+      const pillW = drawPill(pc, PAD, y + 13, pillBg[pc] ?? "#6b7280");
+      drawPill(result.analysis.face_shape, PAD + pillW, y + 13, "#e5e7eb", "#374151");
+      if (result.analysis.body_type) drawPill(result.analysis.body_type, PAD + pillW + ctx.measureText(result.analysis.face_shape).width + 28 + 8 + 8, y + 13, "#e5e7eb", "#374151");
+      y += 52;
 
       ctx.fillStyle = "#e5e7eb"; ctx.fillRect(PAD, y, INNER, 1); y += 20;
+      ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = "#6b7280"; ctx.fillText("PERSONAL COLOR DESC", PAD, y); y += 22;
+      ctx.font = `15px ${FONT}`; ctx.fillStyle = "#374151";
+      y = wrapText(ctx, result.analysis.personal_color_desc, PAD, y, INNER, 22) + 16;
 
-      ctx.font = `500 17px ${FONT}`; ctx.fillStyle = "#111827";
-      y = wrapText(ctx, `"${result.recommendations.lyra_intro}"`, PAD, y, INNER, 26, 2);
-      y += 16;
+      ctx.fillStyle = "#e5e7eb"; ctx.fillRect(PAD, y, INNER, 1); y += 20;
+      ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = "#6b7280"; ctx.fillText("LAYER 1 — HAIR", PAD, y); y += 22;
+      ctx.font = `bold 18px ${FONT}`; ctx.fillStyle = "#111827"; ctx.fillText(result.recommendations.hair.style_name, PAD, y); y += 26;
+      ctx.font = `14px ${FONT}`; ctx.fillStyle = "#6b7280";
+      y = wrapText(ctx, result.recommendations.hair.action_plan, PAD, y, INNER, 20) + 16;
 
-      // ── 섹션 카드 그리기 헬퍼
-      const drawCard = (cardY: number, cardH: number, bg: string) => {
-        ctx.beginPath();
-        ctx.roundRect(PAD, cardY, INNER, cardH, 14);
-        ctx.fillStyle = bg; ctx.fill();
-      };
-      const CP = 20; // card padding
+      ctx.fillStyle = "#e5e7eb"; ctx.fillRect(PAD, y, INNER, 1); y += 20;
+      ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = "#6b7280"; ctx.fillText("LAYER 2 — FASHION", PAD, y); y += 22;
+      ctx.font = `bold 18px ${FONT}`; ctx.fillStyle = "#111827"; ctx.fillText(result.recommendations.fashion.style_name, PAD, y); y += 26;
+      ctx.font = `14px ${FONT}`; ctx.fillStyle = "#6b7280";
+      const fashionItems = result.recommendations.fashion.items.slice(0, 3).join("  ·  ");
+      y = wrapText(ctx, fashionItems, PAD, y, INNER, 20) + 16;
 
-      // 헤어 카드
-      drawCard(y, 174, "#fffbeb");
-      let cy = y + CP;
-      ctx.font = `bold 11px ${FONT}`; ctx.fillStyle = "#d97706";
-      ctx.fillText("✂️  헤어스타일 레이어  ·  Layer 1", PAD + CP, cy + 11); cy += 26;
-      ctx.font = `bold 18px ${FONT}`; ctx.fillStyle = "#111827";
-      ctx.fillText(result.recommendations.hair.style_name, PAD + CP, cy + 14); cy += 26;
+      ctx.fillStyle = "#e5e7eb"; ctx.fillRect(PAD, y, INNER, 1); y += 20;
+      ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = "#6b7280"; ctx.fillText("LAYER 3 — ITEMS", PAD, y); y += 22;
       ctx.font = `14px ${FONT}`; ctx.fillStyle = "#374151";
-      cy = wrapText(ctx, result.recommendations.hair.action_plan, PAD + CP, cy, INNER - CP * 2, 20, 2);
-      ctx.font = `italic 13px ${FONT}`; ctx.fillStyle = "#92400e";
-      wrapText(ctx, `💡 ${result.recommendations.hair.wow_reason}`, PAD + CP, cy + 2, INNER - CP * 2, 19, 2);
-      y += 174 + 12;
+      y = wrapText(ctx, result.recommendations.items.point_items.join("  ·  "), PAD, y, INNER, 20) + 24;
 
-      // 패션 카드
-      drawCard(y, 210, "#f9fafb");
-      cy = y + CP;
-      ctx.font = `bold 11px ${FONT}`; ctx.fillStyle = "#374151";
-      ctx.fillText(`${isWomen ? "👗" : "👔"}  메인 패션 레이어  ·  Layer 2`, PAD + CP, cy + 11); cy += 26;
-      ctx.font = `bold 18px ${FONT}`; ctx.fillStyle = "#111827";
-      ctx.fillText(result.recommendations.fashion.style_name, PAD + CP, cy + 14); cy += 28;
-      ctx.font = `14px ${FONT}`; ctx.fillStyle = "#374151";
-      for (const item of result.recommendations.fashion.items.slice(0, 3)) {
-        ctx.fillText(`• ${item}`, PAD + CP + 4, cy); cy += 20;
-      }
-      cy += 4;
-      ctx.font = `italic 13px ${FONT}`; ctx.fillStyle = "#7c3aed";
-      wrapText(ctx, `✨ ${result.recommendations.fashion.wow_reason}`, PAD + CP, cy, INNER - CP * 2, 19, 2);
-      y += 210 + 12;
-
-      // 아이템 카드
-      drawCard(y, 88, "#f0fdf4");
-      cy = y + CP;
-      ctx.font = `bold 11px ${FONT}`; ctx.fillStyle = "#059669";
-      ctx.fillText("💎  포인트 아이템 레이어  ·  Layer 3", PAD + CP, cy + 11); cy += 26;
-      ctx.font = `14px ${FONT}`; ctx.fillStyle = "#374151";
-      wrapText(ctx, result.recommendations.items.point_items.slice(0, 3).join("  /  "), PAD + CP, cy, INNER - CP * 2, 20, 2);
-      y += 88 + 20;
-
-      // ── 푸터
-      ctx.fillStyle = "#e5e7eb"; ctx.fillRect(0, y, W, 1); y += 18;
+      ctx.fillStyle = "#e5e7eb"; ctx.fillRect(PAD, y, INNER, 1); y += 18;
       ctx.font = `bold 15px ${FONT}`; ctx.fillStyle = primary; ctx.fillText("LYRA", PAD, y + 14);
       ctx.font = `13px ${FONT}`; ctx.fillStyle = "#9ca3af"; ctx.fillText("lyra-491003.web.app", PAD + 56, y + 14);
       const month = new Date().getMonth() + 1;
@@ -1403,9 +1441,21 @@ export default function App() {
       const sw = ctx.measureText(seasonLabel).width;
       ctx.fillText(seasonLabel, W - PAD - sw, y + 14);
 
+      return canvas.toDataURL("image/png");
+    } catch {
+      return null;
+    }
+  }
+
+  async function generateShareCard() {
+    if (!result) return;
+    setCardGenerating(true);
+    try {
+      const pngDataUrl = await buildShareCardDataUrl();
+      if (!pngDataUrl) { showToast("카드 생성에 실패했습니다."); return; }
       const link = document.createElement("a");
       link.download = `LYRA_스타일리포트_${new Date().toISOString().slice(0, 10)}.png`;
-      link.href = canvas.toDataURL("image/png");
+      link.href = pngDataUrl;
       link.click();
       showToast("이미지로 저장되었습니다 ✓");
     } catch (e) {
@@ -1531,8 +1581,8 @@ export default function App() {
       <div className="max-w-2xl mx-auto space-y-5">
         {/* 헤더 — flex 3열: [기록] [LYRA 타이틀] [유저정보] */}
         <div className="flex items-center gap-2">
-          {/* 좌측: 기록 버튼 (로그인 시) 또는 spacer */}
-          <div className="flex-none">
+          {/* 좌측: 기록 + 공유 버튼 */}
+          <div className="flex-none flex flex-col gap-1 relative">
             {!authLoading && user && (
               <button
                 onClick={openHistory}
@@ -1540,6 +1590,36 @@ export default function App() {
               >
                 🕐 기록
               </button>
+            )}
+            {/* 서비스 공유 버튼 — 항상 표시 */}
+            <button
+              onClick={handleShareService}
+              className="flex items-center gap-1 text-xs text-gray-400 hover:text-gray-700 border border-gray-200 rounded-lg px-2 py-1.5 bg-white transition-colors whitespace-nowrap"
+            >
+              📤 공유
+            </button>
+            {/* PC용 서비스 공유 드롭다운 */}
+            {showServiceShareMenu && (
+              <div className="absolute top-full left-0 mt-1 z-50 bg-white border border-gray-200 rounded-xl shadow-lg py-1 min-w-[140px]">
+                <button
+                  onClick={copyServiceLink}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 hover:bg-gray-50"
+                >
+                  🔗 링크 복사
+                </button>
+                <button
+                  onClick={() => { shareToX("LYRA — AI 퍼스널 컬러·스타일 분석을 받아보세요 ✨", SERVICE_URL); setShowServiceShareMenu(false); }}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 hover:bg-gray-50"
+                >
+                  𝕏 X(트위터)에 공유
+                </button>
+                <button
+                  onClick={() => setShowServiceShareMenu(false)}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-400 hover:bg-gray-50"
+                >
+                  ✕ 닫기
+                </button>
+              </div>
             )}
           </div>
 
@@ -2162,23 +2242,71 @@ export default function App() {
               itemImagesLoading={itemImagesLoading}
             />
 
-            {/* 공유 카드 저장 버튼 */}
-            <button
-              onClick={generateShareCard}
-              disabled={cardGenerating}
-              className="w-full py-3.5 rounded-xl border-2 border-gray-200 bg-white text-sm font-semibold text-gray-600 hover:border-gray-400 hover:bg-gray-50 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
-            >
-              {cardGenerating ? (
-                <>
-                  <span className="inline-block w-4 h-4 border-2 border-gray-300 border-t-gray-600 rounded-full animate-spin" />
-                  카드 생성 중...
-                </>
-              ) : (
-                <>
-                  <span>📥</span> 결과 이미지로 저장
-                </>
+            {/* 결과 공유/저장 버튼 그룹 */}
+            <div className="relative">
+              <div className="grid grid-cols-2 gap-2">
+                {/* 이미지 저장 */}
+                <button
+                  onClick={generateShareCard}
+                  disabled={cardGenerating}
+                  className="py-3.5 rounded-xl border-2 border-gray-200 bg-white text-sm font-semibold text-gray-600 hover:border-gray-400 hover:bg-gray-50 transition-all flex items-center justify-center gap-1.5 disabled:opacity-50"
+                >
+                  {cardGenerating ? (
+                    <span className="inline-block w-4 h-4 border-2 border-gray-300 border-t-gray-600 rounded-full animate-spin" />
+                  ) : (
+                    <span>📥</span>
+                  )}
+                  이미지 저장
+                </button>
+                {/* 공유하기 */}
+                <button
+                  onClick={handleShareResult}
+                  disabled={cardGenerating}
+                  className={`py-3.5 rounded-xl border-2 text-sm font-semibold transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 ${theme.border} ${theme.bgLight} ${theme.textDark}`}
+                >
+                  <span>📤</span> 공유하기
+                </button>
+              </div>
+              {/* PC용 결과 공유 드롭다운 */}
+              {showResultShareMenu && result && (
+                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-50 bg-white border border-gray-200 rounded-xl shadow-lg py-1 min-w-[180px]">
+                  <p className="px-3 py-1.5 text-[10px] text-gray-400 font-semibold uppercase tracking-wide border-b border-gray-100">공유 방법 선택</p>
+                  <button
+                    onClick={() => {
+                      const text = `퍼스널컬러 ${result.analysis.personal_color} · ${result.analysis.face_shape} — LYRA가 분석한 나의 스타일 ✨`;
+                      shareToX(text, SERVICE_URL);
+                      setShowResultShareMenu(false);
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2.5 text-xs text-gray-700 hover:bg-gray-50"
+                  >
+                    𝕏 X(트위터)에 공유
+                  </button>
+                  <button
+                    onClick={() => {
+                      navigator.clipboard?.writeText(SERVICE_URL)
+                        .then(() => showToast("링크가 복사되었습니다 ✓"))
+                        .catch(() => {});
+                      setShowResultShareMenu(false);
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2.5 text-xs text-gray-700 hover:bg-gray-50"
+                  >
+                    🔗 링크 복사
+                  </button>
+                  <button
+                    onClick={() => { generateShareCard(); setShowResultShareMenu(false); }}
+                    className="w-full flex items-center gap-2 px-3 py-2.5 text-xs text-gray-700 hover:bg-gray-50"
+                  >
+                    📥 이미지 다운로드
+                  </button>
+                  <button
+                    onClick={() => setShowResultShareMenu(false)}
+                    className="w-full flex items-center gap-2 px-3 py-2.5 text-xs text-gray-400 hover:bg-gray-50 border-t border-gray-100"
+                  >
+                    ✕ 닫기
+                  </button>
+                </div>
               )}
-            </button>
+            </div>
           </div>
         )}
 
