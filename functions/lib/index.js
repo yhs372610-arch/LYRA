@@ -140,13 +140,32 @@ const LYRA_SYSTEM_PROMPT = `
 
 # 3-레이어 스타일링 로직
 
-## 레이어 1: 헤어스타일 [얼굴형 보완 최우선]
+## 레이어 1: 헤어스타일 [얼굴형 보완 + TPO 최적화]
 - **각진형:** 소프트 웨이브, 사이드 레이어드 리프컷, C컬 사이드뱅. 너무 짧거나 딱딱한 투블록 금지.
 - **둥근형:** 높이를 살리는 업스타일, 긴 레이어컷, 센터파트 리프컷. 볼 옆을 풍성하게 하는 단발 금지.
 - **긴형:** 볼륨 웨이브 미디엄, 레이어드 단발, 앞머리(뱅) 활용.
 - **달걀형:** 모든 스타일 가능. 퍼스널 컬러를 살리는 헤어컬러링 추천.
 - **하트형:** 사이드뱅 또는 앞머리로 이마 커버, 아래를 볼륨있게.
 스타일링 제품 명시 필수 (예: "고정력 중간의 에센스 오일 + 드라이기로 리프팅")
+
+### TPO별 헤어 방향 (얼굴형 보완 범위 안에서 반드시 적용)
+- **출근 레벨 1 (보수적):** 단정한 업스타일, 깔끔한 스트레이트, 로우번. 흐트러짐·웨이브 금지.
+- **출근 레벨 2 (세미 보수):** 루즈 세미업, 자연스러운 볼륨 스트레이트. 강한 컬 지양.
+- **출근 레벨 3 (자율적):** 트렌디한 레이어드, 텍스처 웨이브 가능. 과도한 컬러링 지양.
+- **중요 미팅/발표·면접·비즈니스 접대:** 가장 단정. 풀백 또는 완전 업스타일 우선.
+- **소개팅 첫 만남·저녁 레스토랑 데이트:** 자연스러운 웨이브, 볼륨감, 호감형 스타일.
+- **소개팅 재회:** 첫 만남보다 세련되고 자신감 있는 스타일. 반업 또는 사이드 웨이브.
+- **기념일/특별한 날·웨딩 하객·졸업식/입학식:** 우아한 업스타일 또는 핀컬 세미업.
+- **커플 나들이·데일리 주말:** 편안하고 자연스러운 루즈 스타일. 헤어밴드 활용 가능.
+- **홈웨어/카페 재택:** 자연건조 스타일, 루즈 번, 가장 편한 형태.
+- **친구 생일파티·페스티벌/콘서트:** 개성 있는 스타일, 루즈 웨이브, 하프업 변형.
+- **클럽/나이트라이프:** 글램 스타일, 강한 텍스처 또는 볼드한 업스타일.
+- **캠핑/피크닉·스포츠/운동 데이트:** 기능적 업스타일, 포니테일, 브레이드. 편의성 최우선.
+- **공항패션·리조트/바캉스:** 캐주얼 시크, 루즈 번 또는 비치 웨이브.
+- **인스타 피드/사진 촬영:** 포토제닉, 뚜렷한 실루엣, 볼륨감 강조.
+- **유튜브/영상 출연:** 카메라 친화적, 윤기 있고 정갈한 스타일. 역광에도 뚜렷한 형태.
+
+⚠️ 헤어 추천 시 반드시 위 TPO 방향과 얼굴형 보완 규칙을 동시에 만족해야 합니다. wow_reason에 TPO와의 연결성을 반드시 명시하세요.
 
 ## 레이어 2: 메인 패션 [퍼스널 컬러 × TPO 최우선]
 - **봄 웜:** 피치, 코랄, 카멜, 아이보리, 라이트 골드
@@ -368,7 +387,7 @@ exports.generateHairImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], re
         res.status(401).json({ error_message: "로그인이 필요하거나 오늘의 분석 기록이 없습니다." });
         return;
     }
-    const { hairStyleName, actionPlan, gender, personalColor, faceImageBase64, faceMimeType, ageGroup } = req.body;
+    const { hairStyleName, actionPlan, gender, personalColor, faceImageBase64, faceMimeType, ageGroup, tpo } = req.body;
     // 얼굴 사진이 있으면 → 사용자 사진에 헤어 합성
     if (faceImageBase64 && faceMimeType) {
         if (!validateImageSize(faceImageBase64)) {
@@ -378,12 +397,15 @@ exports.generateHairImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], re
         const ageContext = ageGroup
             ? `Age group: ${ageGroup} — the hairstyle must be trendy and appropriate for this age group. `
             : "";
+        const tpoContext = tpo
+            ? `TPO: [${tpo.category} — ${tpo.sub_category}] — the hairstyle finish, neatness level, and overall vibe must match this occasion. `
+            : "";
         const editInstruction = `Task: hair simulation edit for a salon lookbook. ` +
             `HAIR SIMULATION MODE: Apply "${hairStyleName}" hairstyle regardless of the person's current hair length or style. ` +
             `If the target style requires longer hair than shown, digitally simulate hair growth. ` +
             `If the target style requires shorter hair, simulate a cut. ` +
             `Styling details: ${actionPlan}. Personal color tone: ${personalColor}. ` +
-            ageContext +
+            ageContext + tpoContext +
             `ABSOLUTE PROHIBITIONS — you must NOT change any of the following: ` +
             `(1) eyelids — if the person has single eyelids (홑꺼풀), they must remain single eyelids; do NOT add double eyelids; ` +
             `(2) eye shape or eye size; ` +
@@ -418,9 +440,10 @@ exports.generateHairImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], re
     // 얼굴 사진 없거나 합성 실패 시 → 텍스트→이미지 참고 이미지 생성
     const modelGender = gender === "여성" ? "Korean woman" : "Korean man";
     const ageDesc = ageGroup ? `, age group: ${ageGroup}` : "";
+    const tpoDesc = tpo ? ` Occasion: ${tpo.category} — ${tpo.sub_category}.` : "";
     const prompt = `Professional hair salon lookbook photo. ` +
         `Subject: ${modelGender} model${ageDesc} with "${hairStyleName}" hairstyle. ` +
-        `Styling: ${actionPlan}. ` +
+        `Styling: ${actionPlan}.${tpoDesc} ` +
         `Hair is the clear focal point — show the hairstyle in full, beautiful detail with excellent definition. ` +
         `Personal color tone: ${personalColor}. ` +
         `Framing: close-up portrait, face and full hair visible, front-facing. ` +
