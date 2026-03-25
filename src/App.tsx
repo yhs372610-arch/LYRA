@@ -1037,6 +1037,7 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [todayCount, setTodayCount] = useState(0);
+  const [effectiveLimit, setEffectiveLimit] = useState(DAILY_LIMIT);
 
   useEffect(() => {
     // 모바일 리다이렉트 로그인 후 결과 처리 (signInWithRedirect → 페이지 복귀 시)
@@ -1045,11 +1046,14 @@ export default function App() {
     const unsub = onAuthStateChanged(auth, async (u) => {
       setUser(u);
       if (u) {
-        const [usageSnap, profile] = await Promise.all([
+        const [usageSnap, profile, settingsSnap] = await Promise.all([
           getDoc(doc(db, "users", u.uid, "usage", getTodayKST())),
           loadProfile(u.uid),
+          getDoc(doc(db, "users", u.uid, "settings", "data")),
         ]);
         setTodayCount(usageSnap.exists() ? (usageSnap.data()?.count ?? 0) : 0);
+        const customLimit = settingsSnap.exists() ? (settingsSnap.data()?.customLimit ?? null) : null;
+        setEffectiveLimit(customLimit !== null ? customLimit : DAILY_LIMIT);
         setSavedProfile(profile);
         setCorrectedPersonalColor(profile?.personal_color ?? null);
         if (!profile) setShowProfileBanner(true);
@@ -1057,6 +1061,7 @@ export default function App() {
         if (!localStorage.getItem("lyra_onboarded")) setShowOnboarding(true);
       } else {
         setTodayCount(0);
+        setEffectiveLimit(DAILY_LIMIT);
         setSavedProfile(null);
         setShowProfileBanner(false);
       }
@@ -1519,7 +1524,7 @@ export default function App() {
 
   async function handleAnalyze() {
     if (!user) { showToast("Google 로그인이 필요합니다."); return; }
-    if (todayCount >= DAILY_LIMIT) { showToast(`오늘 무료 분석 횟수(${DAILY_LIMIT}회)를 모두 사용했습니다.`); return; }
+    if (todayCount >= effectiveLimit) { showToast(`오늘 무료 분석 횟수(${effectiveLimit}회)를 모두 사용했습니다.`); return; }
     if (!gender) { showToast("성별을 먼저 선택해주세요."); return; }
     if (!selectedFile) { showToast("사진을 먼저 선택해 주세요."); return; }
 
@@ -1722,8 +1727,8 @@ export default function App() {
                     로그아웃
                   </button>
                 </div>
-                <p className={`text-[10px] font-semibold whitespace-nowrap ${todayCount >= DAILY_LIMIT ? "text-red-500" : "text-gray-400"}`}>
-                  {todayCount}/{DAILY_LIMIT} 사용
+                <p className={`text-[10px] font-semibold whitespace-nowrap ${todayCount >= effectiveLimit ? "text-red-500" : "text-gray-400"}`}>
+                  {todayCount}/{effectiveLimit} 사용
                 </p>
               </div>
             ) : (
@@ -1766,7 +1771,7 @@ export default function App() {
         {!authLoading && !user && (
           <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 text-center space-y-2">
             <p className="text-sm font-semibold text-blue-800">LYRA를 사용하려면 로그인이 필요합니다</p>
-            <p className="text-xs text-blue-600">무료로 하루 {DAILY_LIMIT}회 AI 스타일 분석을 이용하세요</p>
+            <p className="text-xs text-blue-600">무료로 하루 {effectiveLimit}회 AI 스타일 분석을 이용하세요</p>
             <button
               onClick={handleSignIn}
               disabled={signingIn}
@@ -1995,7 +2000,7 @@ export default function App() {
         {/* 분석 버튼 */}
         <button
           onClick={handleAnalyze}
-          disabled={loading || !user || todayCount >= DAILY_LIMIT}
+          disabled={loading || !user || todayCount >= effectiveLimit}
           className={`w-full py-4 rounded-xl font-bold text-white text-base transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed ${theme.bg} ${theme.bgHover} shadow-sm`}
         >
           {loading ? (
@@ -2005,10 +2010,10 @@ export default function App() {
             </span>
           ) : !user ? (
             "로그인 후 이용 가능합니다"
-          ) : todayCount >= DAILY_LIMIT ? (
-            `오늘 분석 횟수 초과 (${DAILY_LIMIT}/${DAILY_LIMIT})`
+          ) : todayCount >= effectiveLimit ? (
+            `오늘 분석 횟수 초과 (${todayCount}/${effectiveLimit})`
           ) : (
-            `✦ AI 분석 시작 (오늘 ${DAILY_LIMIT - todayCount}회 남음)`
+            `✦ AI 분석 시작 (오늘 ${effectiveLimit - todayCount}회 남음)`
           )}
         </button>
 
