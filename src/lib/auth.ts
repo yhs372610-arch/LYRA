@@ -4,6 +4,8 @@ import {
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
+  setPersistence,
+  indexedDBLocalPersistence,
   signOut,
   onAuthStateChanged,
 } from "firebase/auth";
@@ -18,7 +20,8 @@ export function isInAppBrowser(): boolean {
 
 // iOS Safari 감지 (Chrome/Firefox on iOS 제외)
 // - iOS Safari는 async 체인에서 window.open()을 차단해 signInWithPopup이 무음으로 걸림
-// - signInWithRedirect + indexedDBLocalPersistence 조합이 유일하게 안정적
+// - signInWithRedirect 방식을 사용하되, ITP sessionStorage 소실 방지를 위해
+//   redirect 직전 setPersistence(indexedDBLocalPersistence)로 전환
 function isIOSSafari(): boolean {
   const ua = navigator.userAgent;
   return (
@@ -40,12 +43,13 @@ export async function signInWithGoogle() {
   }
 
   if (isIOSSafari()) {
-    // iOS Safari: 팝업이 async 체인에서 차단됨 → 리다이렉트 방식
-    // firebase.ts에서 indexedDBLocalPersistence를 1순위로 설정했으므로
-    // 페이지 이동 중에도 redirect 상태가 소실되지 않음
+    // iOS Safari: redirect 방식 사용
+    // 페이지 이동 전에 IndexedDB persistence로 전환 → ITP로 인한 상태 소실 방지
+    // (getAuth 기본값인 localStorage는 iOS ITP에 의해 redirect 중 소실될 수 있음)
+    await setPersistence(auth, indexedDBLocalPersistence);
     await signInWithRedirect(auth, provider);
   } else {
-    // 그 외 모든 브라우저: 팝업 방식
+    // 데스크톱 + Android: 팝업 방식 (기존 localStorage 세션 유지)
     await signInWithPopup(auth, provider);
   }
 }
