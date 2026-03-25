@@ -2,6 +2,7 @@ import { auth } from "./firebase";
 import {
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
   getRedirectResult,
   signOut,
   onAuthStateChanged,
@@ -15,9 +16,20 @@ export function isInAppBrowser(): boolean {
   return /KAKAOTALK|kakaotalk|Instagram|FBAN|FBAV|Line\/|NaverApp|DaumApp/i.test(ua);
 }
 
+// iOS Safari 감지 (Chrome/Firefox on iOS 제외)
+// - iOS Safari는 async 체인에서 window.open()을 차단해 signInWithPopup이 무음으로 걸림
+// - signInWithRedirect + indexedDBLocalPersistence 조합이 유일하게 안정적
+function isIOSSafari(): boolean {
+  const ua = navigator.userAgent;
+  return (
+    /iPhone|iPad|iPod/.test(ua) &&
+    /AppleWebKit/.test(ua) &&
+    !/CriOS|FxiOS|OPiOS|mercury/.test(ua)
+  );
+}
+
 export async function signInWithGoogle() {
   if (isInAppBrowser()) {
-    // 인앱브라우저에서는 팝업/리다이렉트 모두 실패하므로 외부 브라우저로 유도
     const currentUrl = window.location.href;
     const ua = navigator.userAgent;
     if (/KAKAOTALK|kakaotalk/i.test(ua)) {
@@ -27,20 +39,23 @@ export async function signInWithGoogle() {
     throw new Error("IN_APP_BROWSER");
   }
 
-  // 팝업 방식 통일 (데스크톱 + 모바일)
-  // signInWithRedirect는 iOS Safari ITP로 인해 sessionStorage 상태가
-  // 페이지 이동 중 소실되어 getRedirectResult()가 null을 반환하는 문제 있음.
-  // signInWithPopup은 iOS Safari 14+에서 사용자 탭 직후 호출 시 정상 동작.
-  await signInWithPopup(auth, provider);
+  if (isIOSSafari()) {
+    // iOS Safari: 팝업이 async 체인에서 차단됨 → 리다이렉트 방식
+    // firebase.ts에서 indexedDBLocalPersistence를 1순위로 설정했으므로
+    // 페이지 이동 중에도 redirect 상태가 소실되지 않음
+    await signInWithRedirect(auth, provider);
+  } else {
+    // 그 외 모든 브라우저: 팝업 방식
+    await signInWithPopup(auth, provider);
+  }
 }
 
-// 이전 세션에서 리다이렉트 로그인이 진행 중이었다면 정리
-// (구버전 호환 목적으로 유지, 신규 로그인은 팝업 방식 사용)
+// 페이지 로드 시 리다이렉트 로그인 결과 처리 (iOS Safari redirect 방식 전용)
 export async function handleRedirectResult(): Promise<void> {
   try {
     await getRedirectResult(auth);
   } catch {
-    // 정리 목적이므로 에러는 무시
+    // 에러 무시 (결과 없는 경우 정상)
   }
 }
 

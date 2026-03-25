@@ -1,5 +1,9 @@
 import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import {
+  initializeAuth,
+  indexedDBLocalPersistence,
+  browserLocalPersistence,
+} from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 
@@ -13,6 +17,11 @@ const firebaseConfig = {
 };
 
 export const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
+// IndexedDB를 1순위로 사용 — iOS Safari ITP가 sessionStorage/localStorage를
+// 페이지 이동 중 소실시키는 문제를 방지. signInWithRedirect 후 getRedirectResult()가
+// 올바르게 동작하려면 redirect 상태도 IndexedDB에 저장돼야 함.
+export const auth = initializeAuth(app, {
+  persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+});
 export const db = getFirestore(app);
 export const storage = getStorage(app);

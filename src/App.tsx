@@ -1137,6 +1137,10 @@ export default function App() {
   async function handleSignIn() {
     if (signingIn) return; // 더블탭 방지
     setSigningIn(true);
+    // iOS Safari는 signInWithRedirect로 페이지 이탈하므로 finally는 실행되지 않음.
+    // 팝업 방식(다른 브라우저)에서 팝업이 차단/오류 시 signingIn이 영구적으로 true가
+    // 되는 것을 막기 위한 fallback 타임아웃
+    const fallback = setTimeout(() => setSigningIn(false), 30_000);
     try {
       await signInWithGoogle();
     } catch (e: unknown) {
@@ -1152,6 +1156,7 @@ export default function App() {
         showToast("로그인에 실패했습니다. 다시 시도해 주세요.");
       }
     } finally {
+      clearTimeout(fallback);
       setSigningIn(false);
     }
   }
