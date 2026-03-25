@@ -1,10 +1,5 @@
 import { initializeApp } from "firebase/app";
-import {
-  initializeAuth,
-  indexedDBLocalPersistence,
-  browserLocalPersistence,
-  browserPopupRedirectResolver,
-} from "firebase/auth";
+import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 
@@ -18,25 +13,11 @@ const firebaseConfig = {
 };
 
 export const app = initializeApp(firebaseConfig);
-
-/**
- * initializeAuth 를 사용하는 이유
- *
- * getAuth 기본값(localStorage)은 iOS Safari ITP에 의해 redirect 중 소실됨.
- * → signInWithRedirect 후 페이지 복귀 시 getRedirectResult()가 null 반환.
- *
- * 해결: IndexedDB를 1순위 persistence로 고정.
- * - redirect 상태를 IndexedDB에 저장 → 페이지 이동/리로드 후에도 유지
- * - getRedirectResult()가 같은 IndexedDB에서 상태를 읽어 로그인 완료
- *
- * browserPopupRedirectResolver 필수:
- * - initializeAuth는 getAuth와 달리 resolver를 자동 포함하지 않음
- * - 없으면 signInWithPopup / signInWithRedirect 호출 시 auth/argument-error 발생
- */
-export const auth = initializeAuth(app, {
-  persistence: [indexedDBLocalPersistence, browserLocalPersistence],
-  popupRedirectResolver: browserPopupRedirectResolver,
-});
-
+// authDomain을 lyra-491003.web.app(앱과 동일 오리진)으로 설정:
+//   - Firebase Auth 내부 iframe(/__/auth/iframe)이 동일 오리진에서 로드됨
+//   - iOS Safari ITP가 cross-origin 스토리지를 차단하는 문제 없음
+// firebase.json에서 X-Frame-Options: SAMEORIGIN + frame-src에 'self' 추가로
+// 동일 오리진 iframe 허용 완료.
+export const auth = getAuth(app);
 export const db = getFirestore(app);
 export const storage = getStorage(app);

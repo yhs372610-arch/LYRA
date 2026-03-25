@@ -16,16 +16,7 @@ export function isInAppBrowser(): boolean {
   return /KAKAOTALK|kakaotalk|Instagram|FBAN|FBAV|Line\/|NaverApp|DaumApp/i.test(ua);
 }
 
-/**
- * iOS Safari 감지 (Chrome/Firefox on iOS 제외)
- *
- * iOS Safari는 async 체인 안에서 window.open()을 무음으로 차단함.
- * → signInWithPopup 호출 시 팝업이 열리지 않고 Promise가 영구 hang.
- * → signInWithRedirect 를 사용해야 함.
- *
- * firebase.ts 의 initializeAuth + indexedDBLocalPersistence 덕분에
- * redirect 상태가 IndexedDB에 저장되어 페이지 복귀 후 정상 처리됨.
- */
+// iOS Safari 감지 (Chrome/Firefox on iOS 제외)
 function isIOSSafari(): boolean {
   const ua = navigator.userAgent;
   return (
@@ -47,9 +38,9 @@ export async function signInWithGoogle(): Promise<void> {
   }
 
   if (isIOSSafari()) {
-    // iOS Safari: redirect 방식
-    // firebase.ts 에서 indexedDBLocalPersistence 를 전역으로 설정했으므로
-    // 여기서 별도 setPersistence 호출 불필요 — 이미 IndexedDB 로 동작 중
+    // iOS Safari: signInWithRedirect 사용
+    // authDomain이 앱과 동일 오리진(web.app)이므로 ITP 영향 없음.
+    // firebase.json CSP/X-Frame-Options 수정으로 auth iframe 허용됨.
     await signInWithRedirect(auth, provider);
   } else {
     // 데스크톱 · Android Chrome: 팝업 방식
@@ -57,13 +48,12 @@ export async function signInWithGoogle(): Promise<void> {
   }
 }
 
-// 페이지 로드 시 호출 — iOS Safari redirect 복귀 후 로그인 상태 확정
-// firebase.ts 의 IndexedDB persistence 덕분에 redirect 상태가 유지되어 정상 처리됨
+// 페이지 로드 시 iOS Safari redirect 결과 처리
 export async function handleRedirectResult(): Promise<void> {
   try {
     await getRedirectResult(auth);
   } catch {
-    // 결과 없음은 정상 (redirect 없이 로드된 경우)
+    // 결과 없음은 정상
   }
 }
 
