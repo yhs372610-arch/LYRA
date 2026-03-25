@@ -10,6 +10,8 @@ export async function generateHairStyleImage(
   ageGroup?: string,
   tpo?: { category: string; sub_category: string },
   avoidHair?: string[],
+  hairTexture?: string,
+  fashionStyles?: string[],
 ): Promise<{ imageDataUrl: string | null; synthesized: boolean }> {
   const res = await post<{ imageDataUrl: string | null; synthesized: boolean }>("generateHairImage", {
     hairStyleName, actionPlan, gender, personalColor,
@@ -17,6 +19,8 @@ export async function generateHairStyleImage(
     ...(ageGroup ? { ageGroup } : {}),
     ...(tpo ? { tpo } : {}),
     ...(avoidHair?.length ? { avoidHair } : {}),
+    ...(hairTexture ? { hairTexture } : {}),
+    ...(fashionStyles?.length ? { fashionStyles } : {}),
   });
   return res;
 }

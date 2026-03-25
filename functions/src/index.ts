@@ -171,6 +171,14 @@ const LYRA_SYSTEM_PROMPT = `
 
 ⚠️ 헤어 추천 시 반드시 위 TPO 방향과 얼굴형 보완 규칙을 동시에 만족해야 합니다. wow_reason에 TPO와의 연결성을 반드시 명시하세요.
 
+### 패션 스타일 취향 × 헤어 연동 (필수)
+사용자가 선택한 패션 스타일 취향은 패션 레이어뿐 아니라 **헤어 레이어에도 반드시 반영**됩니다.
+- **스트릿·아메카지·워크웨어:** 텍스처 크롭, 모던 투블록, 울프컷, 텍스처드 프렌치크롭 등 에디토리얼 감성의 트렌디한 컷을 우선 추천. TPO가 격식이어도 "정갈하게 세팅된 트렌디 컷"으로 해석할 것.
+- **미니멀·클린핏·비즈니스 캐주얼:** 클린라인을 살린 모던 컷. 과한 텍스처보다 윤기 있는 정돈된 스타일.
+- **스포티:** 짧고 기능적이지만 라인이 살아있는 컷.
+- **캐주얼:** 자연스러운 볼륨감, 레이어드 컷.
+action_plan에는 스타일링 제품·도구·순서를 구체적으로 명시해 "오늘 당장 살롱 예약 없이도 따라할 수 있는 수준"으로 작성하세요.
+
 ## 레이어 2: 메인 패션 [퍼스널 컬러 × TPO 최우선]
 - **봄 웜:** 피치, 코랄, 카멜, 아이보리, 라이트 골드
 - **여름 쿨:** 라벤더, 로즈, 파우더 블루, 라이트 그레이, 소프트 화이트
@@ -440,7 +448,7 @@ export const generateHairImage = onRequest(
     const uid = await verifyAuthWithUsageCheck(req.headers.authorization);
     if (!uid) { res.status(401).json({ error_message: "로그인이 필요하거나 오늘의 분석 기록이 없습니다." }); return; }
 
-    const { hairStyleName, actionPlan, gender, personalColor, faceImageBase64, faceMimeType, ageGroup, tpo, avoidHair } = req.body as {
+    const { hairStyleName, actionPlan, gender, personalColor, faceImageBase64, faceMimeType, ageGroup, tpo, avoidHair, hairTexture, fashionStyles } = req.body as {
       hairStyleName: string;
       actionPlan: string;
       gender: string;
@@ -450,6 +458,8 @@ export const generateHairImage = onRequest(
       ageGroup?: string;
       tpo?: { category: string; sub_category: string };
       avoidHair?: string[];
+      hairTexture?: string;
+      fashionStyles?: string[];
     };
 
     // 얼굴 사진이 있으면 → 사용자 사진에 헤어 합성
@@ -460,29 +470,52 @@ export const generateHairImage = onRequest(
       }
 
       const ageContext = ageGroup
-        ? `Age group: ${ageGroup} — the hairstyle must be trendy and appropriate for this age group. `
+        ? `Target age group: ${ageGroup} — choose a cut that is trendy and popular for this generation right now. `
         : "";
 
       const tpoContext = tpo
-        ? `TPO: [${tpo.category} — ${tpo.sub_category}] — the hairstyle finish, neatness level, and overall vibe must match this occasion. `
+        ? `Occasion (TPO): [${tpo.category} — ${tpo.sub_category}] — adjust neatness and polish level to match this setting, but keep the hairstyle modern and stylish, not generic. `
+        : "";
+
+      const textureHint = hairTexture && hairTexture !== "직모"
+        ? `Natural hair texture: ${hairTexture} — work WITH this texture to create definition and movement rather than fighting it. `
+        : hairTexture === "직모"
+          ? `Natural hair texture: straight — use product to add volume and structure. `
+          : "";
+
+      const styleVibeMap: Record<string, string> = {
+        "스트릿": "street-fashion editorial",
+        "아메카지": "American casual vintage",
+        "워크웨어": "utilitarian workwear",
+        "미니멀": "clean minimal",
+        "클린핏": "clean tailored",
+        "캐주얼": "relaxed casual",
+        "비즈니스 캐주얼": "smart business casual",
+        "스포티": "athletic sporty",
+      };
+      const vibeDesc = fashionStyles?.length
+        ? fashionStyles.map((s) => styleVibeMap[s] ?? s).join(" / ")
+        : null;
+      const vibeContext = vibeDesc
+        ? `Style vibe to convey: [${vibeDesc}] — the hairstyle must feel coherent with this aesthetic. Even within a formal occasion, interpret the cut through this lens (e.g., a neatly styled textured crop, not a plain comb-over). `
         : "";
 
       const noDye   = avoidHair?.includes("염색 불가");
       const noPerm  = avoidHair?.includes("펌 불가");
       const noBangs = avoidHair?.includes("앞머리 싫음");
 
-      // 허용 영역: 염색 불가면 color 제외
+      // 허용 영역: 제약에 따라 동적 조정
       const allowedRegions = [
         "length",
-        "cut",
-        noPerm ? null : "texture/wave",
+        "cut shape",
+        noPerm ? null : "texture and movement",
         noDye  ? null : "color",
       ].filter(Boolean).join(", ");
 
       // 사용자 제약 금지 조항
       const userConstraints: string[] = [];
-      if (noDye)   userConstraints.push("(USER CONSTRAINT) do NOT change hair color in any way — keep the person's exact natural hair color as-is; no dyeing, no bleaching, no toning");
-      if (noPerm)  userConstraints.push("(USER CONSTRAINT) do NOT add waves, curls, or perm texture — keep the hair straight/natural as shown");
+      if (noDye)   userConstraints.push("(USER CONSTRAINT) do NOT change hair color in any way — keep the person's exact natural hair color; no dyeing, no bleaching, no toning");
+      if (noPerm)  userConstraints.push("(USER CONSTRAINT) do NOT add waves, curls, or perm texture — keep the hair straight/natural");
       if (noBangs) userConstraints.push("(USER CONSTRAINT) do NOT add bangs or fringe — keep the forehead clear");
 
       const userConstraintText = userConstraints.length > 0
@@ -490,12 +523,15 @@ export const generateHairImage = onRequest(
         : "";
 
       const editInstruction =
-        `Task: hair simulation edit for a salon lookbook. ` +
-        `HAIR SIMULATION MODE: Apply "${hairStyleName}" hairstyle regardless of the person's current hair length or style. ` +
+        `Task: high-quality editorial hair transformation for a premium salon lookbook. ` +
+        `Apply the "${hairStyleName}" hairstyle with full commitment — this is NOT a subtle adjustment, it is a complete hairstyle transformation. ` +
+        `HAIR SIMULATION MODE: Apply this style regardless of the person's current hair length or texture. ` +
         `If the target style requires longer hair than shown, digitally simulate hair growth. ` +
-        `If the target style requires shorter hair, simulate a cut. ` +
-        `Styling details: ${actionPlan}. Personal color tone: ${personalColor}. ` +
-        ageContext + tpoContext +
+        `If the target style requires a shorter cut, simulate a precise cut. ` +
+        `Styling execution: ${actionPlan}. ` +
+        `The result must look like a professional Korean men's/women's hair salon portfolio photo — sharp definition, visible texture, intentional styling, NOT a casual everyday look. ` +
+        ageContext + tpoContext + textureHint + vibeContext +
+        `Personal color tone: ${personalColor} — use this to inform the warmth/coolness of the final hair color if color is being modified. ` +
         `ABSOLUTE PROHIBITIONS — you must NOT change any of the following: ` +
         `(1) eyelids — if the person has single eyelids (홑꺼풀), they must remain single eyelids; do NOT add double eyelids; ` +
         `(2) eye shape or eye size; ` +
@@ -507,7 +543,7 @@ export const generateHairImage = onRequest(
         userConstraintText +
         `The ONLY region you may modify is the hair: ${allowedRegions}. ` +
         `Treat the face as a protected, pixel-accurate mask — reproduce it exactly as-is. ` +
-        `Output: photorealistic, same lighting as original, natural look.`;
+        `Output: photorealistic, editorial quality, same lighting as the original photo.`;
 
       const editRes = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${geminiApiKey.value()}`,
@@ -540,17 +576,23 @@ export const generateHairImage = onRequest(
 
     // 얼굴 사진 없거나 합성 실패 시 → 텍스트→이미지 참고 이미지 생성
     const modelGender = gender === "여성" ? "Korean woman" : "Korean man";
-    const ageDesc = ageGroup ? `, age group: ${ageGroup}` : "";
-    const tpoDesc = tpo ? ` Occasion: ${tpo.category} — ${tpo.sub_category}.` : "";
+    const ageDesc = ageGroup ? `, ${ageGroup}` : "";
+    const tpoDesc = tpo ? ` Occasion: ${tpo.category} (${tpo.sub_category}).` : "";
+    const vibeDescFallback = fashionStyles?.length
+      ? ` Style aesthetic: ${fashionStyles.join(", ")}.`
+      : "";
+    const textureDescFallback = hairTexture && hairTexture !== "직모"
+      ? ` Natural hair texture: ${hairTexture} — show this texture with definition and movement.`
+      : "";
     const prompt =
-      `Professional hair salon lookbook photo. ` +
-      `Subject: ${modelGender} model${ageDesc} with "${hairStyleName}" hairstyle. ` +
-      `Styling: ${actionPlan}.${tpoDesc} ` +
-      `Hair is the clear focal point — show the hairstyle in full, beautiful detail with excellent definition. ` +
+      `Premium Korean hair salon lookbook editorial photo. ` +
+      `Subject: ${modelGender} model${ageDesc} with the "${hairStyleName}" hairstyle — fully styled, sharp definition, visible texture and movement. ` +
+      `Styling details: ${actionPlan}.${tpoDesc}${vibeDescFallback}${textureDescFallback} ` +
+      `Hair is the HERO of this image — showcase every detail of the cut, texture, and finish at its absolute best. ` +
       `Personal color tone: ${personalColor}. ` +
-      `Framing: close-up portrait, face and full hair visible, front-facing. ` +
-      `Background: clean white or soft light studio. Natural, flattering lighting. ` +
-      `Style: high-quality salon portfolio photograph, realistic, professional.`;
+      `Framing: close-up portrait, face and full hair clearly visible, front-facing or slight 3/4 angle to show cut depth. ` +
+      `Background: clean white or soft gradient studio. Professional editorial lighting that highlights hair texture. ` +
+      `Quality: high-end salon portfolio, magazine-worthy, photorealistic.`;
 
     const imageDataUrl = await generateImageFromText(geminiApiKey.value(), prompt);
     console.log("[generateHairImage] 참고 이미지 생성:", imageDataUrl ? "성공" : "실패");
