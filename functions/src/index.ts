@@ -368,8 +368,15 @@ export const analyzeStyle = onRequest(
         c.push(`모발이 "${userProfile.hairDamage}" 상태이므로 추가 펌·탈색 추천 시 반드시 주의사항을 명시하세요.`);
       if (userProfile.stylingEffort === "로우 메인터넌스")
         c.push(`자연건조 또는 5분 이내 연출 가능한 헤어를 우선 추천하세요.`);
-      if (userProfile.avoidHair?.length)
-        c.push(`다음 헤어 시술/스타일은 절대 추천 금지: ${userProfile.avoidHair.join(", ")}`);
+      if (userProfile.avoidHair?.length) {
+        const avoidMap: Record<string, string> = {
+          "염색 불가": "헤어 컬러링·탈색·염색·헤어틴트 — style_name과 action_plan에서 색 변경 관련 내용 절대 금지",
+          "펌 불가":   "펌·웨이브 시술·스트레이트 펌 — 시술 추천 절대 금지",
+          "앞머리 싫음": "앞머리(뱅) 스타일 추천 절대 금지",
+        };
+        const avoidDesc = userProfile.avoidHair.map((a) => avoidMap[a] ?? a).join("\n  · ");
+        c.push(`헤어 절대 금지 항목 (STRICT, style_name·action_plan 모두 위반 불가):\n  · ${avoidDesc}`);
+      }
       if (userProfile.avoidFashion?.length)
         c.push(`다음 패션 아이템은 절대 추천 금지: ${userProfile.avoidFashion.join(", ")}`);
       return c.length > 0
@@ -433,7 +440,7 @@ export const generateHairImage = onRequest(
     const uid = await verifyAuthWithUsageCheck(req.headers.authorization);
     if (!uid) { res.status(401).json({ error_message: "로그인이 필요하거나 오늘의 분석 기록이 없습니다." }); return; }
 
-    const { hairStyleName, actionPlan, gender, personalColor, faceImageBase64, faceMimeType, ageGroup, tpo } = req.body as {
+    const { hairStyleName, actionPlan, gender, personalColor, faceImageBase64, faceMimeType, ageGroup, tpo, avoidHair } = req.body as {
       hairStyleName: string;
       actionPlan: string;
       gender: string;
@@ -442,6 +449,7 @@ export const generateHairImage = onRequest(
       faceMimeType?: string;
       ageGroup?: string;
       tpo?: { category: string; sub_category: string };
+      avoidHair?: string[];
     };
 
     // 얼굴 사진이 있으면 → 사용자 사진에 헤어 합성
@@ -459,6 +467,28 @@ export const generateHairImage = onRequest(
         ? `TPO: [${tpo.category} — ${tpo.sub_category}] — the hairstyle finish, neatness level, and overall vibe must match this occasion. `
         : "";
 
+      const noDye   = avoidHair?.includes("염색 불가");
+      const noPerm  = avoidHair?.includes("펌 불가");
+      const noBangs = avoidHair?.includes("앞머리 싫음");
+
+      // 허용 영역: 염색 불가면 color 제외
+      const allowedRegions = [
+        "length",
+        "cut",
+        noPerm ? null : "texture/wave",
+        noDye  ? null : "color",
+      ].filter(Boolean).join(", ");
+
+      // 사용자 제약 금지 조항
+      const userConstraints: string[] = [];
+      if (noDye)   userConstraints.push("(USER CONSTRAINT) do NOT change hair color in any way — keep the person's exact natural hair color as-is; no dyeing, no bleaching, no toning");
+      if (noPerm)  userConstraints.push("(USER CONSTRAINT) do NOT add waves, curls, or perm texture — keep the hair straight/natural as shown");
+      if (noBangs) userConstraints.push("(USER CONSTRAINT) do NOT add bangs or fringe — keep the forehead clear");
+
+      const userConstraintText = userConstraints.length > 0
+        ? userConstraints.map((c, i) => `(${i + 8}) ${c}`).join("; ") + ". "
+        : "";
+
       const editInstruction =
         `Task: hair simulation edit for a salon lookbook. ` +
         `HAIR SIMULATION MODE: Apply "${hairStyleName}" hairstyle regardless of the person's current hair length or style. ` +
@@ -474,7 +504,8 @@ export const generateHairImage = onRequest(
         `(5) skin texture or skin tone; ` +
         `(6) apply NO beauty filter, NO skin retouching, NO face slimming; ` +
         `(7) body, pose, hand positions, or background. ` +
-        `The ONLY region you may modify is the hair: length, cut, texture, color. ` +
+        userConstraintText +
+        `The ONLY region you may modify is the hair: ${allowedRegions}. ` +
         `Treat the face as a protected, pixel-accurate mask — reproduce it exactly as-is. ` +
         `Output: photorealistic, same lighting as original, natural look.`;
 

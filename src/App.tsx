@@ -1310,6 +1310,7 @@ export default function App() {
     bodyMimeType?: string,
     ageGroup?: string,
     tpo?: { category: string; sub_category: string },
+    avoidHair?: string[],
   ) {
     const { hair, items, imagen_prompt } = response.recommendations;
 
@@ -1327,6 +1328,7 @@ export default function App() {
       faceMimeType,
       ageGroup,
       tpo,
+      avoidHair,
     )
       .then(({ imageDataUrl, synthesized }) => {
         if (imageDataUrl) setHairImageUrl(imageDataUrl);
@@ -1653,6 +1655,7 @@ export default function App() {
         params.bodyImageBase64, params.bodyMimeType,
         savedProfile?.ageGroup,
         params.scenario,
+        savedProfile?.avoidHair,
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : "알 수 없는 오류가 발생했습니다.";
