@@ -2,7 +2,6 @@ import { auth } from "./firebase";
 import {
   GoogleAuthProvider,
   signInWithPopup,
-  signInWithRedirect,
   getRedirectResult,
   signOut,
   onAuthStateChanged,
@@ -14,11 +13,6 @@ const provider = new GoogleAuthProvider();
 export function isInAppBrowser(): boolean {
   const ua = navigator.userAgent;
   return /KAKAOTALK|kakaotalk|Instagram|FBAN|FBAV|Line\/|NaverApp|DaumApp/i.test(ua);
-}
-
-// iOS Safari는 팝업을 차단 → 모바일은 리다이렉트 방식 사용
-function isMobileBrowser(): boolean {
-  return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 }
 
 export async function signInWithGoogle() {
@@ -33,23 +27,20 @@ export async function signInWithGoogle() {
     throw new Error("IN_APP_BROWSER");
   }
 
-  if (isMobileBrowser()) {
-    // 모바일: 리다이렉트 방식 (팝업 차단 우회)
-    // 페이지가 Google로 이동했다가 돌아오면 handleRedirectResult()가 결과를 처리
-    await signInWithRedirect(auth, provider);
-  } else {
-    // 데스크톱: 팝업 방식
-    await signInWithPopup(auth, provider);
-  }
+  // 팝업 방식 통일 (데스크톱 + 모바일)
+  // signInWithRedirect는 iOS Safari ITP로 인해 sessionStorage 상태가
+  // 페이지 이동 중 소실되어 getRedirectResult()가 null을 반환하는 문제 있음.
+  // signInWithPopup은 iOS Safari 14+에서 사용자 탭 직후 호출 시 정상 동작.
+  await signInWithPopup(auth, provider);
 }
 
-// 모바일 리다이렉트 로그인 후 페이지 복귀 시 결과 처리
-// App.tsx의 auth useEffect 최상단에서 호출
+// 이전 세션에서 리다이렉트 로그인이 진행 중이었다면 정리
+// (구버전 호환 목적으로 유지, 신규 로그인은 팝업 방식 사용)
 export async function handleRedirectResult(): Promise<void> {
   try {
     await getRedirectResult(auth);
-  } catch (e) {
-    console.warn("[handleRedirectResult]", e);
+  } catch {
+    // 정리 목적이므로 에러는 무시
   }
 }
 
