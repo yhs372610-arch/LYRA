@@ -1244,6 +1244,7 @@ export default function App() {
     faceMimeType?: string,
     bodyImageBase64?: string,
     bodyMimeType?: string,
+    ageGroup?: string,
   ) {
     const { hair, items, imagen_prompt } = response.recommendations;
 
@@ -1259,6 +1260,7 @@ export default function App() {
       response.analysis.personal_color,
       faceImageBase64,
       faceMimeType,
+      ageGroup,
     )
       .then(({ imageDataUrl, synthesized }) => {
         if (imageDataUrl) setHairImageUrl(imageDataUrl);
@@ -1583,6 +1585,7 @@ export default function App() {
         response, user.uid, analysisId,
         imageBase64, mimeType,
         params.bodyImageBase64, params.bodyMimeType,
+        savedProfile?.ageGroup,
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : "알 수 없는 오류가 발생했습니다.";

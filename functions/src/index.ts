@@ -414,13 +414,14 @@ export const generateHairImage = onRequest(
     const uid = await verifyAuthWithUsageCheck(req.headers.authorization);
     if (!uid) { res.status(401).json({ error_message: "로그인이 필요하거나 오늘의 분석 기록이 없습니다." }); return; }
 
-    const { hairStyleName, actionPlan, gender, personalColor, faceImageBase64, faceMimeType } = req.body as {
+    const { hairStyleName, actionPlan, gender, personalColor, faceImageBase64, faceMimeType, ageGroup } = req.body as {
       hairStyleName: string;
       actionPlan: string;
       gender: string;
       personalColor: string;
       faceImageBase64?: string;
       faceMimeType?: string;
+      ageGroup?: string;
     };
 
     // 얼굴 사진이 있으면 → 사용자 사진에 헤어 합성
@@ -430,9 +431,17 @@ export const generateHairImage = onRequest(
         return;
       }
 
+      const ageContext = ageGroup
+        ? `Age group: ${ageGroup} — the hairstyle must be trendy and appropriate for this age group. `
+        : "";
+
       const editInstruction =
-        `Task: hair-only edit for a salon lookbook. ` +
-        `Apply "${hairStyleName}" hairstyle: ${actionPlan}. Personal color tone: ${personalColor}. ` +
+        `Task: hair simulation edit for a salon lookbook. ` +
+        `HAIR SIMULATION MODE: Apply "${hairStyleName}" hairstyle regardless of the person's current hair length or style. ` +
+        `If the target style requires longer hair than shown, digitally simulate hair growth. ` +
+        `If the target style requires shorter hair, simulate a cut. ` +
+        `Styling details: ${actionPlan}. Personal color tone: ${personalColor}. ` +
+        ageContext +
         `ABSOLUTE PROHIBITIONS — you must NOT change any of the following: ` +
         `(1) eyelids — if the person has single eyelids (홑꺼풀), they must remain single eyelids; do NOT add double eyelids; ` +
         `(2) eye shape or eye size; ` +
@@ -476,9 +485,10 @@ export const generateHairImage = onRequest(
 
     // 얼굴 사진 없거나 합성 실패 시 → 텍스트→이미지 참고 이미지 생성
     const modelGender = gender === "여성" ? "Korean woman" : "Korean man";
+    const ageDesc = ageGroup ? `, age group: ${ageGroup}` : "";
     const prompt =
       `Professional hair salon lookbook photo. ` +
-      `Subject: ${modelGender} model with "${hairStyleName}" hairstyle. ` +
+      `Subject: ${modelGender} model${ageDesc} with "${hairStyleName}" hairstyle. ` +
       `Styling: ${actionPlan}. ` +
       `Hair is the clear focal point — show the hairstyle in full, beautiful detail with excellent definition. ` +
       `Personal color tone: ${personalColor}. ` +

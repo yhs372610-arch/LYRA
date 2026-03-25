@@ -7,10 +7,12 @@ export async function generateHairStyleImage(
   personalColor: string,
   faceImageBase64?: string,
   faceMimeType?: string,
+  ageGroup?: string,
 ): Promise<{ imageDataUrl: string | null; synthesized: boolean }> {
   const res = await post<{ imageDataUrl: string | null; synthesized: boolean }>("generateHairImage", {
     hairStyleName, actionPlan, gender, personalColor,
     ...(faceImageBase64 && faceMimeType ? { faceImageBase64, faceMimeType } : {}),
+    ...(ageGroup ? { ageGroup } : {}),
   });
   return res;
 }
