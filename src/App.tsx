@@ -1145,6 +1145,7 @@ export default function App() {
       await signInWithGoogle();
     } catch (e: unknown) {
       const code = (e as { code?: string })?.code ?? "";
+      console.error("[Auth] 로그인 실패:", code, e instanceof Error ? e.message : e);
       if (
         code === "auth/popup-closed-by-user" ||
         code === "auth/cancelled-popup-request"

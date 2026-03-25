@@ -3,6 +3,7 @@ import {
   initializeAuth,
   indexedDBLocalPersistence,
   browserLocalPersistence,
+  browserPopupRedirectResolver,
 } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
@@ -17,11 +18,15 @@ const firebaseConfig = {
 };
 
 export const app = initializeApp(firebaseConfig);
-// IndexedDB를 1순위로 사용 — iOS Safari ITP가 sessionStorage/localStorage를
-// 페이지 이동 중 소실시키는 문제를 방지. signInWithRedirect 후 getRedirectResult()가
-// 올바르게 동작하려면 redirect 상태도 IndexedDB에 저장돼야 함.
+// initializeAuth 사용 이유:
+//   - IndexedDB를 1순위 persistence로 지정 → iOS Safari ITP가 sessionStorage/
+//     localStorage를 페이지 이동 중 소실시키는 문제 방지
+// popupRedirectResolver 필수:
+//   - initializeAuth는 getAuth와 달리 resolver를 자동 포함하지 않음
+//   - 지정하지 않으면 signInWithRedirect/signInWithPopup 호출 시 auth/argument-error 발생
 export const auth = initializeAuth(app, {
   persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+  popupRedirectResolver: browserPopupRedirectResolver,
 });
 export const db = getFirestore(app);
 export const storage = getStorage(app);
