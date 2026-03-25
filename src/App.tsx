@@ -1343,6 +1343,14 @@ export default function App() {
       .finally(() => setHairImageLoading(false));
 
     // 2) 코디 이미지 (전신 사진 있으면 합성 → Canvas 얼굴 복원, 없으면 랜덤 모델)
+    // 전신 사진 없는 경우: imagen_prompt의 Hair 섹션을 추천된 헤어 상세 설명으로 교체
+    // → 모델 생성 이미지의 헤어가 추천 헤어와 일치하도록
+    const modelOutfitPrompt = (() => {
+      const detail = `Hair: ${hair.style_name} — ${hair.action_plan}`;
+      const replaced = imagen_prompt.replace(/Hair:\s*[^\.\n,;]+/i, detail);
+      return replaced !== imagen_prompt ? replaced : `${imagen_prompt} ${detail}.`;
+    })();
+
     setOutfitImageLoading(true);
     const outfitP = (bodyImageBase64 && bodyMimeType
       ? generateOutfitImageVertexAI(imagen_prompt, bodyImageBase64, bodyMimeType)
@@ -1355,7 +1363,7 @@ export default function App() {
               "outfit",
             );
           })
-      : generateOutfitImageVertexAI(imagen_prompt)
+      : generateOutfitImageVertexAI(modelOutfitPrompt)
     )
       .then((url) => { if (url) setOutfitImageUrl(url); return url ?? null; })
       .catch(() => null as string | null)
