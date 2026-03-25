@@ -45,12 +45,50 @@ function getTodayKST(): string {
 // 시나리오 목록
 // ------------------------------------------------------------
 const SCENARIOS: { label: string; category: string; sub_category: string }[] = [
-  { label: "출근 — 레벨 1 (보수적)", category: "출근", sub_category: "레벨 1 (보수적)" },
-  { label: "출근 — 레벨 2 (세미 보수)", category: "출근", sub_category: "레벨 2 (세미 보수)" },
-  { label: "출근 — 레벨 3 (자율적)", category: "출근", sub_category: "레벨 3 (자율적)" },
-  { label: "출근 — 중요 미팅/발표", category: "출근", sub_category: "중요 미팅" },
-  { label: "소개팅 — 첫 만남 (카페)", category: "소개팅", sub_category: "첫 만남" },
-  { label: "소개팅 — 재회", category: "소개팅", sub_category: "재회" },
+  // 출근
+  { label: "출근 — 레벨 1 (보수적)",    category: "출근",       sub_category: "레벨 1 (보수적)" },
+  { label: "출근 — 레벨 2 (세미 보수)", category: "출근",       sub_category: "레벨 2 (세미 보수)" },
+  { label: "출근 — 레벨 3 (자율적)",    category: "출근",       sub_category: "레벨 3 (자율적)" },
+  { label: "출근 — 중요 미팅/발표",     category: "출근",       sub_category: "중요 미팅/발표" },
+  // 데이트
+  { label: "데이트 — 소개팅 첫 만남 (카페)", category: "데이트", sub_category: "소개팅 첫 만남" },
+  { label: "데이트 — 소개팅 재회",           category: "데이트", sub_category: "소개팅 재회" },
+  { label: "데이트 — 저녁 레스토랑",         category: "데이트", sub_category: "저녁 레스토랑 데이트" },
+  { label: "데이트 — 커플 나들이 (야외/공원)", category: "데이트", sub_category: "커플 나들이" },
+  { label: "데이트 — 기념일/특별한 날",       category: "데이트", sub_category: "기념일/특별한 날" },
+  // 데일리
+  { label: "데일리 — 주말 외출",         category: "데일리",     sub_category: "주말 데일리룩" },
+  { label: "데일리 — 홈웨어/카페 재택",  category: "데일리",     sub_category: "홈웨어/카페 재택" },
+  // 파티/이벤트
+  { label: "파티/이벤트 — 친구 생일파티",  category: "파티/이벤트", sub_category: "친구 생일파티" },
+  { label: "파티/이벤트 — 클럽/나이트라이프", category: "파티/이벤트", sub_category: "클럽/나이트라이프" },
+  { label: "파티/이벤트 — 웨딩 하객룩",    category: "파티/이벤트", sub_category: "웨딩 하객룩" },
+  // 야외/액티비티
+  { label: "야외/액티비티 — 캠핑/피크닉",      category: "야외/액티비티", sub_category: "캠핑/피크닉" },
+  { label: "야외/액티비티 — 스포츠/운동 데이트", category: "야외/액티비티", sub_category: "스포츠/운동 데이트" },
+  { label: "야외/액티비티 — 페스티벌/콘서트",   category: "야외/액티비티", sub_category: "페스티벌/콘서트" },
+  // 격식/공식
+  { label: "격식 — 면접/첫 출근",              category: "격식/공식", sub_category: "면접/첫 출근" },
+  { label: "격식 — 비즈니스 접대/클라이언트",   category: "격식/공식", sub_category: "비즈니스 접대" },
+  { label: "격식 — 졸업식/입학식",             category: "격식/공식", sub_category: "졸업식/입학식" },
+  // 여행
+  { label: "여행 — 해외여행/공항패션", category: "여행", sub_category: "공항패션" },
+  { label: "여행 — 리조트/바캉스",     category: "여행", sub_category: "리조트/바캉스" },
+  // SNS/콘텐츠
+  { label: "SNS — 인스타 피드/사진 촬영", category: "SNS/콘텐츠", sub_category: "인스타 피드/사진 촬영" },
+  { label: "SNS — 유튜브/영상 출연",     category: "SNS/콘텐츠", sub_category: "유튜브/영상 출연" },
+];
+
+// TPO 카테고리 (2-Step UI용)
+const TPO_CATEGORIES = [
+  { id: "출근",       label: "출근",   emoji: "💼" },
+  { id: "데이트",     label: "데이트", emoji: "💕" },
+  { id: "데일리",     label: "데일리", emoji: "☀️" },
+  { id: "파티/이벤트", label: "파티",  emoji: "🎉" },
+  { id: "야외/액티비티", label: "야외활동", emoji: "🌿" },
+  { id: "격식/공식",  label: "격식",   emoji: "🎓" },
+  { id: "여행",       label: "여행",   emoji: "✈️" },
+  { id: "SNS/콘텐츠", label: "SNS",    emoji: "📸" },
 ];
 
 // ------------------------------------------------------------
@@ -1080,6 +1118,7 @@ export default function App() {
   const [showQuiz, setShowQuiz] = useState(false);
   const [selectedStyles, setSelectedStyles] = useState<Set<string>>(new Set());
   const [scenarioIndex, setScenarioIndex] = useState(0);
+  const [tpoCategory, setTpoCategory] = useState("출근");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -1960,17 +1999,45 @@ export default function App() {
           <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest">
             Step {gender ? "4" : "3"} · 상황(TPO) 선택
           </p>
-          <select
-            value={scenarioIndex}
-            onChange={(e) => setScenarioIndex(Number(e.target.value))}
-            className={`w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm bg-gray-50 focus:outline-none focus:ring-2 ${theme.ring}`}
-          >
-            {SCENARIOS.map((s, i) => (
-              <option key={i} value={i}>
-                {s.label}
-              </option>
+          {/* 카테고리 그리드 */}
+          <div className="grid grid-cols-4 gap-1.5">
+            {TPO_CATEGORIES.map((cat) => (
+              <button
+                key={cat.id}
+                onClick={() => {
+                  setTpoCategory(cat.id);
+                  const first = SCENARIOS.findIndex((s) => s.category === cat.id);
+                  if (first !== -1) setScenarioIndex(first);
+                }}
+                className={`flex flex-col items-center gap-0.5 py-2 px-1 rounded-xl text-xs font-semibold border transition-all ${
+                  tpoCategory === cat.id
+                    ? `${theme.bg} text-white border-transparent shadow-sm`
+                    : "bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100"
+                }`}
+              >
+                <span className="text-base leading-none">{cat.emoji}</span>
+                <span>{cat.label}</span>
+              </button>
             ))}
-          </select>
+          </div>
+          {/* 서브 항목 칩 */}
+          <div className="flex flex-wrap gap-1.5 pt-0.5">
+            {SCENARIOS.map((s, i) =>
+              s.category !== tpoCategory ? null : (
+                <button
+                  key={i}
+                  onClick={() => setScenarioIndex(i)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
+                    scenarioIndex === i
+                      ? `${theme.bg} text-white border-transparent shadow-sm`
+                      : "bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100"
+                  }`}
+                >
+                  {s.sub_category}
+                </button>
+              )
+            )}
+          </div>
         </div>
 
         {/* 프로필 적용 요약 (설정된 경우) */}
