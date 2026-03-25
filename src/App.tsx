@@ -5,6 +5,7 @@ import {
   generateHairStyleImage,
   generateItemImage,
 } from "./lib/vertexai";
+import { restoreOriginalFace } from "./lib/imageComposite";
 import type {
   LyraSuccessResponse,
   LyraHair,
@@ -1238,10 +1239,12 @@ export default function App() {
     analysisId?: string | null,
     faceImageBase64?: string,
     faceMimeType?: string,
+    bodyImageBase64?: string,
+    bodyMimeType?: string,
   ) {
     const { hair, items, imagen_prompt } = response.recommendations;
 
-    // 1) 헤어스타일 이미지 (사용자 얼굴 사진 기반 합성, 실패 시 텍스트→이미지 폴백)
+    // 1) 헤어스타일 이미지 (사용자 얼굴 사진 기반 합성 → Canvas 얼굴 복원 → 텍스트→이미지 폴백)
     setHairImageLoading(true);
     const hairP = generateHairStyleImage(
       hair.style_name,
@@ -1251,20 +1254,36 @@ export default function App() {
       faceImageBase64,
       faceMimeType,
     )
-      .then(({ imageDataUrl, synthesized }) => {
-        if (imageDataUrl) { setHairImageUrl(imageDataUrl); }
+      .then(async ({ imageDataUrl, synthesized }) => {
+        let finalUrl = imageDataUrl;
+        // 합성 성공 + 원본 사진 있을 때: Canvas로 원본 얼굴 복원 (쌍꺼풀·얼굴형 변화 방지)
+        if (synthesized && imageDataUrl && faceImageBase64) {
+          finalUrl = await restoreOriginalFace(
+            `data:image/jpeg;base64,${faceImageBase64}`,
+            imageDataUrl,
+            "hair",
+          );
+        }
+        if (finalUrl) setHairImageUrl(finalUrl);
         setHairImageSynthesized(synthesized);
-        return imageDataUrl ?? null;
+        return finalUrl ?? null;
       })
       .catch(() => null as string | null)
       .finally(() => setHairImageLoading(false));
 
-    // 2) 코디 이미지 (전신 사진 있으면 합성, 없으면 랜덤 모델)
+    // 2) 코디 이미지 (전신 사진 있으면 합성 → Canvas 얼굴 복원, 없으면 랜덤 모델)
     setOutfitImageLoading(true);
-    const outfitP = (bodySelectedFile
-      ? fileToBase64(bodySelectedFile).then((bodyBase64) =>
-          generateOutfitImageVertexAI(imagen_prompt, bodyBase64, bodySelectedFile.type)
-        )
+    const outfitP = (bodyImageBase64 && bodyMimeType
+      ? generateOutfitImageVertexAI(imagen_prompt, bodyImageBase64, bodyMimeType)
+          .then(async (url) => {
+            if (!url) return null;
+            // Canvas로 원본 머리+얼굴 영역 복원
+            return restoreOriginalFace(
+              `data:image/jpeg;base64,${bodyImageBase64}`,
+              url,
+              "outfit",
+            );
+          })
       : generateOutfitImageVertexAI(imagen_prompt)
     )
       .then((url) => { if (url) setOutfitImageUrl(url); return url ?? null; })
@@ -1563,7 +1582,11 @@ export default function App() {
       } catch (e) { console.warn("[history] 저장 실패:", e); }
 
       // 이미지 생성 + Storage 업로드 (UI 블로킹 없음)
-      launchImageGenerations(response, user.uid, analysisId, imageBase64, mimeType);
+      launchImageGenerations(
+        response, user.uid, analysisId,
+        imageBase64, mimeType,
+        params.bodyImageBase64, params.bodyMimeType,
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : "알 수 없는 오류가 발생했습니다.";
       setError(msg);

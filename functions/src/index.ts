@@ -431,14 +431,19 @@ export const generateHairImage = onRequest(
       }
 
       const editInstruction =
-        `This is a professional hair salon styling simulation. ` +
-        `Apply the "${hairStyleName}" hairstyle to this person. ` +
-        `Styling instructions: ${actionPlan}. ` +
-        `Personal color tone: ${personalColor}. ` +
-        `STRICT RULES: Keep the person's face, facial features, skin tone, eye color, and background 100% IDENTICAL. ` +
-        `ONLY modify the hair — change the length, texture, cut style, and color as described. ` +
-        `Do NOT alter the face, age, gender, or any other body part. ` +
-        `Result: high-quality realistic photo, natural studio lighting, professional salon portfolio style.`;
+        `Task: hair-only edit for a salon lookbook. ` +
+        `Apply "${hairStyleName}" hairstyle: ${actionPlan}. Personal color tone: ${personalColor}. ` +
+        `ABSOLUTE PROHIBITIONS — you must NOT change any of the following: ` +
+        `(1) eyelids — if the person has single eyelids (홑꺼풀), they must remain single eyelids; do NOT add double eyelids; ` +
+        `(2) eye shape or eye size; ` +
+        `(3) face width, jaw shape, or chin; ` +
+        `(4) nose shape; ` +
+        `(5) skin texture or skin tone; ` +
+        `(6) apply NO beauty filter, NO skin retouching, NO face slimming; ` +
+        `(7) body, pose, hand positions, or background. ` +
+        `The ONLY region you may modify is the hair: length, cut, texture, color. ` +
+        `Treat the face as a protected, pixel-accurate mask — reproduce it exactly as-is. ` +
+        `Output: photorealistic, same lighting as original, natural look.`;
 
       const editRes = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${geminiApiKey.value()}`,
@@ -512,11 +517,18 @@ export const generateOutfitImage = onRequest(
     // 전신 사진이 있으면 → 사용자 사진에 패션 합성
     if (bodyImageBase64 && bodyMimeType) {
       const editInstruction =
-        `Apply the following outfit to this person's full-body photo: ${prompt}. ` +
-        `Change the clothing to match the described outfit exactly. ` +
-        `Keep the person's face, body proportions, pose, and background unchanged. ` +
-        `Show the complete outfit from head to toe including shoes. ` +
-        `Only modify the clothing and accessories.`;
+        `Task: clothing-only edit for a fashion lookbook. ` +
+        `Apply this outfit: ${prompt}. ` +
+        `ABSOLUTE PROHIBITIONS — you must NOT change any of the following: ` +
+        `(1) the person's face, including eyelids, eye shape, nose, jaw, or skin tone; ` +
+        `(2) apply NO beauty filter, NO skin retouching, NO face slimming; ` +
+        `(3) hair style or hair color; ` +
+        `(4) body proportions or pose; ` +
+        `(5) background or lighting direction. ` +
+        `The ONLY region you may modify is the clothing and accessories (top, bottom, shoes, bag, etc.). ` +
+        `Show the complete outfit from head to toe — shoes and floor fully visible. ` +
+        `Treat everything above the collarbone as a protected, pixel-accurate mask. ` +
+        `Output: photorealistic, same composition as original, natural look.`;
 
       const editRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${geminiApiKey.value()}`, {
         method: "POST",
