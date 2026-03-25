@@ -1244,7 +1244,10 @@ export default function App() {
   ) {
     const { hair, items, imagen_prompt } = response.recommendations;
 
-    // 1) 헤어스타일 이미지 (사용자 얼굴 사진 기반 합성 → Canvas 얼굴 복원 → 텍스트→이미지 폴백)
+    // 1) 헤어스타일 이미지 (사용자 얼굴 사진 기반 합성 → 텍스트→이미지 폴백)
+    // NOTE: 헤어는 Canvas 복원 미적용 — 셀카에서 머리카락이 얼굴 타원과 겹쳐
+    // 원본을 덮으면 새 헤어스타일도 함께 되돌아가는 역효과 발생.
+    // 얼굴 보존은 프롬프트(쌍꺼풀·얼굴형 금지 명시)에만 의존.
     setHairImageLoading(true);
     const hairP = generateHairStyleImage(
       hair.style_name,
@@ -1254,19 +1257,10 @@ export default function App() {
       faceImageBase64,
       faceMimeType,
     )
-      .then(async ({ imageDataUrl, synthesized }) => {
-        let finalUrl = imageDataUrl;
-        // 합성 성공 + 원본 사진 있을 때: Canvas로 원본 얼굴 복원 (쌍꺼풀·얼굴형 변화 방지)
-        if (synthesized && imageDataUrl && faceImageBase64) {
-          finalUrl = await restoreOriginalFace(
-            `data:image/jpeg;base64,${faceImageBase64}`,
-            imageDataUrl,
-            "hair",
-          );
-        }
-        if (finalUrl) setHairImageUrl(finalUrl);
+      .then(({ imageDataUrl, synthesized }) => {
+        if (imageDataUrl) setHairImageUrl(imageDataUrl);
         setHairImageSynthesized(synthesized);
-        return finalUrl ?? null;
+        return imageDataUrl ?? null;
       })
       .catch(() => null as string | null)
       .finally(() => setHairImageLoading(false));
