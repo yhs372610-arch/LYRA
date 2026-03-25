@@ -14,7 +14,7 @@ import type {
   AnalyzeParams,
 } from "./types/gemini";
 import { auth, db } from "./lib/firebase";
-import { signInWithGoogle, signOutUser, isInAppBrowser } from "./lib/auth";
+import { signInWithGoogle, signOutUser, isInAppBrowser, handleRedirectResult } from "./lib/auth";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import {
@@ -1039,6 +1039,9 @@ export default function App() {
   const [todayCount, setTodayCount] = useState(0);
 
   useEffect(() => {
+    // 모바일 리다이렉트 로그인 후 결과 처리 (signInWithRedirect → 페이지 복귀 시)
+    handleRedirectResult();
+
     const unsub = onAuthStateChanged(auth, async (u) => {
       setUser(u);
       if (u) {

@@ -1,5 +1,12 @@
 import { auth } from "./firebase";
-import { GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "firebase/auth";
+import {
+  GoogleAuthProvider,
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  signOut,
+  onAuthStateChanged,
+} from "firebase/auth";
 
 const provider = new GoogleAuthProvider();
 
@@ -9,21 +16,41 @@ export function isInAppBrowser(): boolean {
   return /KAKAOTALK|kakaotalk|Instagram|FBAN|FBAV|Line\/|NaverApp|DaumApp/i.test(ua);
 }
 
+// iOS Safari는 팝업을 차단 → 모바일은 리다이렉트 방식 사용
+function isMobileBrowser(): boolean {
+  return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+}
+
 export async function signInWithGoogle() {
   if (isInAppBrowser()) {
     // 인앱브라우저에서는 팝업/리다이렉트 모두 실패하므로 외부 브라우저로 유도
     const currentUrl = window.location.href;
-    // 카카오톡에서 외부 브라우저로 열기 (intent URL)
     const ua = navigator.userAgent;
     if (/KAKAOTALK|kakaotalk/i.test(ua)) {
-      // 카카오톡 인앱브라우저 → 외부 브라우저로 열기
       window.location.href = `kakaotalk://web/openExternal?url=${encodeURIComponent(currentUrl)}`;
       return;
     }
-    // 기타 인앱브라우저: 사용자에게 안내 (호출부에서 에러 메시지 표시)
     throw new Error("IN_APP_BROWSER");
   }
-  await signInWithPopup(auth, provider);
+
+  if (isMobileBrowser()) {
+    // 모바일: 리다이렉트 방식 (팝업 차단 우회)
+    // 페이지가 Google로 이동했다가 돌아오면 handleRedirectResult()가 결과를 처리
+    await signInWithRedirect(auth, provider);
+  } else {
+    // 데스크톱: 팝업 방식
+    await signInWithPopup(auth, provider);
+  }
+}
+
+// 모바일 리다이렉트 로그인 후 페이지 복귀 시 결과 처리
+// App.tsx의 auth useEffect 최상단에서 호출
+export async function handleRedirectResult(): Promise<void> {
+  try {
+    await getRedirectResult(auth);
+  } catch (e) {
+    console.warn("[handleRedirectResult]", e);
+  }
 }
 
 export async function signOutUser() {
