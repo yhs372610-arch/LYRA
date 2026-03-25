@@ -414,14 +414,62 @@ export const generateHairImage = onRequest(
     const uid = await verifyAuthWithUsageCheck(req.headers.authorization);
     if (!uid) { res.status(401).json({ error_message: "로그인이 필요하거나 오늘의 분석 기록이 없습니다." }); return; }
 
-    const { hairStyleName, actionPlan, gender, personalColor } = req.body as {
+    const { hairStyleName, actionPlan, gender, personalColor, faceImageBase64, faceMimeType } = req.body as {
       hairStyleName: string;
       actionPlan: string;
       gender: string;
       personalColor: string;
+      faceImageBase64?: string;
+      faceMimeType?: string;
     };
 
-    // 텍스트→이미지: 헤어스타일 참고 이미지 생성 (안전 필터 우회, 안정적 품질 확보)
+    // 얼굴 사진이 있으면 → 사용자 사진에 헤어 합성
+    if (faceImageBase64 && faceMimeType) {
+      if (!validateImageSize(faceImageBase64)) {
+        res.status(413).json({ error_message: "이미지 크기가 너무 큽니다. (최대 10MB)" });
+        return;
+      }
+
+      const editInstruction =
+        `This is a professional hair salon styling simulation. ` +
+        `Apply the "${hairStyleName}" hairstyle to this person. ` +
+        `Styling instructions: ${actionPlan}. ` +
+        `Personal color tone: ${personalColor}. ` +
+        `STRICT RULES: Keep the person's face, facial features, skin tone, eye color, and background 100% IDENTICAL. ` +
+        `ONLY modify the hair — change the length, texture, cut style, and color as described. ` +
+        `Do NOT alter the face, age, gender, or any other body part. ` +
+        `Result: high-quality realistic photo, natural studio lighting, professional salon portfolio style.`;
+
+      const editRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${geminiApiKey.value()}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [
+              { inlineData: { mimeType: faceMimeType, data: faceImageBase64 } },
+              { text: editInstruction },
+            ]}],
+            generationConfig: { responseModalities: ["IMAGE"] },
+          }),
+        }
+      );
+
+      const editData = await editRes.json() as {
+        candidates?: Array<{ content: { parts: Array<{ inlineData?: { mimeType: string; data: string } }> } }>;
+        error?: { message: string };
+      };
+
+      const editPart = editData.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+      if (editRes.ok && !editData.error && editPart?.inlineData) {
+        console.log("[generateHairImage] 얼굴 합성 성공");
+        res.json({ imageDataUrl: `data:${editPart.inlineData.mimeType};base64,${editPart.inlineData.data}`, synthesized: true });
+        return;
+      }
+      console.warn("[generateHairImage] 얼굴 합성 실패, 참고 이미지로 폴백:", editData.error?.message);
+    }
+
+    // 얼굴 사진 없거나 합성 실패 시 → 텍스트→이미지 참고 이미지 생성
     const modelGender = gender === "여성" ? "Korean woman" : "Korean man";
     const prompt =
       `Professional hair salon lookbook photo. ` +

@@ -227,10 +227,12 @@ function HairCard({
   hair,
   imageUrl,
   imageLoading,
+  synthesized,
 }: {
   hair: LyraHair;
   imageUrl: string | null;
   imageLoading: boolean;
+  synthesized: boolean;
 }) {
   return (
     <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
@@ -248,7 +250,7 @@ function HairCard({
                   className="w-full rounded-xl object-cover"
                 />
                 <span className="absolute top-3 right-3 bg-black/50 text-white text-[10px] px-2 py-1 rounded-full">
-                  추천 헤어스타일 참고
+                  {synthesized ? "헤어 합성 미리보기" : "추천 헤어스타일 참고"}
                 </span>
               </>
             )
@@ -1094,6 +1096,7 @@ export default function App() {
   // 섹션별 독립 이미지 상태
   const [hairImageUrl, setHairImageUrl] = useState<string | null>(null);
   const [hairImageLoading, setHairImageLoading] = useState(false);
+  const [hairImageSynthesized, setHairImageSynthesized] = useState(false);
   const [outfitImageUrl, setOutfitImageUrl] = useState<string | null>(null);
   const [outfitImageLoading, setOutfitImageLoading] = useState(false);
   const [itemImages, setItemImages] = useState<(string | null)[]>([]);
@@ -1201,6 +1204,7 @@ export default function App() {
   function resetImages() {
     setHairImageUrl(null);
     setHairImageLoading(false);
+    setHairImageSynthesized(false);
     setOutfitImageUrl(null);
     setOutfitImageLoading(false);
     setItemImages([]);
@@ -1232,19 +1236,24 @@ export default function App() {
     response: LyraSuccessResponse,
     uid?: string,
     analysisId?: string | null,
+    faceImageBase64?: string,
+    faceMimeType?: string,
   ) {
     const { hair, items, imagen_prompt } = response.recommendations;
 
-    // 1) 헤어스타일 참고 이미지 (텍스트→이미지 생성)
+    // 1) 헤어스타일 이미지 (사용자 얼굴 사진 기반 합성, 실패 시 텍스트→이미지 폴백)
     setHairImageLoading(true);
     const hairP = generateHairStyleImage(
       hair.style_name,
       hair.action_plan,
       gender ?? "남성",
       response.analysis.personal_color,
+      faceImageBase64,
+      faceMimeType,
     )
-      .then(({ imageDataUrl }) => {
+      .then(({ imageDataUrl, synthesized }) => {
         if (imageDataUrl) { setHairImageUrl(imageDataUrl); }
+        setHairImageSynthesized(synthesized);
         return imageDataUrl ?? null;
       })
       .catch(() => null as string | null)
@@ -1554,7 +1563,7 @@ export default function App() {
       } catch (e) { console.warn("[history] 저장 실패:", e); }
 
       // 이미지 생성 + Storage 업로드 (UI 블로킹 없음)
-      launchImageGenerations(response, user.uid, analysisId);
+      launchImageGenerations(response, user.uid, analysisId, imageBase64, mimeType);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "알 수 없는 오류가 발생했습니다.";
       setError(msg);
@@ -2237,6 +2246,7 @@ export default function App() {
               hair={result.recommendations.hair}
               imageUrl={hairImageUrl}
               imageLoading={hairImageLoading}
+              synthesized={hairImageSynthesized}
             />
 
             {/* Layer 2 — 패션 (코디 이미지 포함) */}

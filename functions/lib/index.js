@@ -9,10 +9,20 @@ admin.initializeApp();
 const db = admin.firestore();
 const DAILY_LIMIT = 5;
 function getTodayKST() {
-    // UTC+9 기준 날짜 (한국 시간)
     const now = new Date();
     const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
     return kst.toISOString().slice(0, 10);
+}
+function getSeasonKST() {
+    const now = new Date();
+    const month = new Date(now.getTime() + 9 * 60 * 60 * 1000).getMonth() + 1;
+    if (month >= 3 && month <= 5)
+        return { label: `봄 (${month}월)`, fabrics: "린넨, 라이트 코튼, 얇은 니트, 쉬폰" };
+    if (month >= 6 && month <= 8)
+        return { label: `여름 (${month}월)`, fabrics: "린넨, 코튼, 실크, 시어서커" };
+    if (month >= 9 && month <= 11)
+        return { label: `가을 (${month}월)`, fabrics: "울 블렌드, 코듀로이, 두꺼운 코튼, 가죽" };
+    return { label: `겨울 (${month}월)`, fabrics: "울, 캐시미어, 두꺼운 니트, 퍼" };
 }
 // 토큰 검증만 (사용량 체크 없음 — 이미지 함수용)
 async function verifyAuth(authHeader) {
@@ -26,6 +36,24 @@ async function verifyAuth(authHeader) {
     }
     catch (e) {
         console.error("[verifyAuth] verifyIdToken 실패:", e instanceof Error ? e.message : e);
+        return null;
+    }
+}
+// 이미지 생성 함수용: 당일 분석 횟수가 1 이상인 사용자만 허용 (무분별한 반복 호출 방지)
+async function verifyAuthWithUsageCheck(authHeader) {
+    if (!authHeader?.startsWith("Bearer "))
+        return null;
+    try {
+        const decoded = await admin.auth().verifyIdToken(authHeader.slice(7));
+        const uid = decoded.uid;
+        const date = getTodayKST();
+        const usageSnap = await db.doc(`users/${uid}/usage/${date}`).get();
+        const todayCount = usageSnap.exists ? (usageSnap.data()?.count ?? 0) : 0;
+        if (todayCount === 0)
+            return null; // 오늘 분석을 한 번도 하지 않은 경우 차단
+        return uid;
+    }
+    catch {
         return null;
     }
 }
@@ -71,6 +99,11 @@ const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 function validateImageSize(base64) {
     return Math.ceil(base64.length * 0.75) <= MAX_IMAGE_BYTES;
 }
+// mimeType 화이트리스트 검증
+const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+function validateMimeType(mimeType) {
+    return ALLOWED_MIME_TYPES.has(mimeType);
+}
 async function incrementUsage(uid) {
     const date = getTodayKST();
     const ref = db.doc(`users/${uid}/usage/${date}`);
@@ -95,8 +128,15 @@ const LYRA_SYSTEM_PROMPT = `
 # 분석 메커니즘
 1. **퍼스널 컬러:** 봄 웜, 여름 쿨, 가을 웜, 겨울 쿨 4가지로 분류.
 2. **얼굴형:** 둥근형, 각진형, 달걀형, 긴형 등.
-3. **체형:** 마른형, 통통형, 근육형, 평균 등 (가능한 경우).
+3. **체형 (전신 사진 제공 시 필수 분석):**
+   - 슬림형: 레이어드 룩, 볼륨감 아이템으로 존재감 부여
+   - 통통형: 세로선 강조, 딥 컬러 상하의, 슬림핏 슬랙스
+   - 근육형: 스트레이트 핏, 소재 중심의 클린 룩
+   - 상체발달형: V넥 또는 딥 네크라인, 하의에 포인트
+   - 하체발달형: 볼륨감 있는 상의, 다크 하의
+   - 평균형: 자유롭게, 퍼스널 컬러와 TPO 최우선
 4. **TPO 분석:** 사용자가 선택한 구체적인 상황을 반영합니다.
+5. **계절 소재:** 전달된 현재 계절에 맞는 소재를 fashion.items에 반드시 반영.
 
 # 3-레이어 스타일링 로직
 
@@ -146,6 +186,7 @@ const LYRA_SYSTEM_PROMPT = `
     "personal_color": "봄 웜/여름 쿨/가을 웜/겨울 쿨",
     "personal_color_desc": "위트 있는 설명",
     "face_shape": "분석된 얼굴형",
+    "body_type": "체형 분석 결과 (전신 사진 있을 때만 — 예: 슬림형, 통통형, 근육형 등. 없으면 반드시 null)",
     "grooming_beauty_tips": {
       "primary": "레이블 포함",
       "secondary": "레이블 포함"
@@ -223,6 +264,14 @@ exports.analyzeStyle = (0, https_1.onRequest)({ secrets: [geminiApiKey], region:
         res.status(413).json({ error_message: "전신 사진 크기가 너무 큽니다. (최대 10MB)" });
         return;
     }
+    if (!validateMimeType(mimeType)) {
+        res.status(400).json({ error_message: "지원하지 않는 이미지 형식입니다." });
+        return;
+    }
+    if (bodyMimeType && !validateMimeType(bodyMimeType)) {
+        res.status(400).json({ error_message: "지원하지 않는 전신 사진 형식입니다." });
+        return;
+    }
     const client = new generative_ai_1.GoogleGenerativeAI(geminiApiKey.value());
     const model = client.getGenerativeModel({
         model: "gemini-2.5-flash",
@@ -276,11 +325,15 @@ exports.analyzeStyle = (0, https_1.onRequest)({ secrets: [geminiApiKey], region:
     const stylesLine = fashionStyles?.length
         ? `\n\n👗 사용자 선호 패션 스타일: [${fashionStyles.join(", ")}]\n이 스타일 감성을 패션 레이어에 최대한 반영하되, TPO 규칙과 퍼스널 컬러 원칙 안에서 조화시키세요.`
         : "";
+    const { label: seasonLabel, fabrics: seasonFabrics } = getSeasonKST();
+    const seasonLine = `\n\n🌿 현재 계절: ${seasonLabel}` +
+        `\n- 이 계절에 맞는 소재(${seasonFabrics})를 fashion.items에 반드시 반영하세요.` +
+        `\n- lyra_intro에도 계절감이 자연스럽게 녹아들게 작성하세요.`;
     const bodyPhotoLine = bodyImageBase64
-        ? `\n\n📷 두 번째 사진(전신)이 제공되었습니다. 전신 사진으로 체형을 정확히 분석하여 패션 레이어에 반영하세요.`
-        : `\n\n📷 얼굴/상반신 사진만 제공되었습니다. 체형은 "미제공"으로 처리하고 퍼스널 컬러와 TPO 중심으로 추천하세요.`;
+        ? `\n\n📷 두 번째 사진(전신)이 제공되었습니다. 전신 사진으로 체형을 상세히 분석하여 analysis.body_type에 구체적으로 기록하고(예: "슬림형", "통통형", "근육형", "상체발달형", "하체발달형", "평균형"), 패션 레이어에 체형 보완 스타일링을 반드시 반영하세요.`
+        : `\n\n📷 얼굴/상반신 사진만 제공되었습니다. analysis.body_type은 반드시 null로 설정하고, 퍼스널 컬러와 TPO 중심으로 추천하세요.`;
     const userText = `[현재 상황(TPO)]\n- 카테고리: ${scenario.category}\n- 세부 상황: ${scenario.sub_category}` +
-        profileInfo + genderLine + constraintLine + stylesLine + bodyPhotoLine +
+        profileInfo + genderLine + constraintLine + stylesLine + seasonLine + bodyPhotoLine +
         `\n\n위 사진을 3-레이어(헤어/패션/아이템)로 분석하고 지정된 JSON 형식으로만 응답하세요.`;
     const contentParts = [
         { inlineData: { mimeType, data: imageBase64 } },
@@ -310,45 +363,59 @@ exports.generateHairImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], re
         res.status(405).send("Method Not Allowed");
         return;
     }
-    const uid = await verifyAuth(req.headers.authorization);
+    const uid = await verifyAuthWithUsageCheck(req.headers.authorization);
     if (!uid) {
-        res.status(401).json({ error_message: "로그인이 필요합니다." });
+        res.status(401).json({ error_message: "로그인이 필요하거나 오늘의 분석 기록이 없습니다." });
         return;
     }
-    const { hairStyleName, actionPlan, gender, personalColor, imageBase64, mimeType } = req.body;
-    if (!validateImageSize(imageBase64)) {
-        res.status(413).json({ error_message: "이미지 크기가 너무 큽니다. (최대 10MB)" });
-        return;
+    const { hairStyleName, actionPlan, gender, personalColor, faceImageBase64, faceMimeType } = req.body;
+    // 얼굴 사진이 있으면 → 사용자 사진에 헤어 합성
+    if (faceImageBase64 && faceMimeType) {
+        if (!validateImageSize(faceImageBase64)) {
+            res.status(413).json({ error_message: "이미지 크기가 너무 큽니다. (최대 10MB)" });
+            return;
+        }
+        const editInstruction = `This is a professional hair salon styling simulation. ` +
+            `Apply the "${hairStyleName}" hairstyle to this person. ` +
+            `Styling instructions: ${actionPlan}. ` +
+            `Personal color tone: ${personalColor}. ` +
+            `STRICT RULES: Keep the person's face, facial features, skin tone, eye color, and background 100% IDENTICAL. ` +
+            `ONLY modify the hair — change the length, texture, cut style, and color as described. ` +
+            `Do NOT alter the face, age, gender, or any other body part. ` +
+            `Result: high-quality realistic photo, natural studio lighting, professional salon portfolio style.`;
+        const editRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${geminiApiKey.value()}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                contents: [{ role: "user", parts: [
+                            { inlineData: { mimeType: faceMimeType, data: faceImageBase64 } },
+                            { text: editInstruction },
+                        ] }],
+                generationConfig: { responseModalities: ["IMAGE"] },
+            }),
+        });
+        const editData = await editRes.json();
+        const editPart = editData.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+        if (editRes.ok && !editData.error && editPart?.inlineData) {
+            console.log("[generateHairImage] 얼굴 합성 성공");
+            res.json({ imageDataUrl: `data:${editPart.inlineData.mimeType};base64,${editPart.inlineData.data}`, synthesized: true });
+            return;
+        }
+        console.warn("[generateHairImage] 얼굴 합성 실패, 참고 이미지로 폴백:", editData.error?.message);
     }
-    // 사용자 사진 기반 헤어 편집 (gemini-2.5-flash-image)
-    // 실패 시 다른 사람의 이미지를 보여주지 않기 위해 폴백 이미지 생성 없음
-    const editInstruction = `Hairstyle transformation task: Change ONLY the hair of the person in this photo to "${hairStyleName}". ` +
-        `Styling details: ${actionPlan}. ` +
-        `The new hairstyle must be clearly and dramatically visible — the result should look like a professional salon transformation. ` +
-        `Do NOT make subtle changes; the before/after difference must be obvious. ` +
-        `Preserve exactly (do not alter): face, eyes, skin tone, expression, clothing, accessories, and background. ` +
-        `Output: the same person with a distinctly transformed hairstyle "${hairStyleName}".`;
-    const editRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${geminiApiKey.value()}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            contents: [{ role: "user", parts: [
-                        { inlineData: { mimeType, data: imageBase64 } },
-                        { text: editInstruction },
-                    ] }],
-            generationConfig: { responseModalities: ["IMAGE"] },
-        }),
-    });
-    const editData = await editRes.json();
-    const editPart = editData.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
-    if (editRes.ok && !editData.error && editPart?.inlineData) {
-        res.json({ imageDataUrl: `data:${editPart.inlineData.mimeType};base64,${editPart.inlineData.data}`, synthesized: true });
-        return;
-    }
-    // 합성 실패 시: 다른 사람 이미지를 보여주지 않고 null 반환
-    // 프론트엔드에서 사용자 원본 사진을 표시하도록 처리
-    console.warn("[generateHairImage] 헤어 합성 실패 (null 반환):", editData.error?.message);
-    res.json({ imageDataUrl: null, synthesized: false });
+    // 얼굴 사진 없거나 합성 실패 시 → 텍스트→이미지 참고 이미지 생성
+    const modelGender = gender === "여성" ? "Korean woman" : "Korean man";
+    const prompt = `Professional hair salon lookbook photo. ` +
+        `Subject: ${modelGender} model with "${hairStyleName}" hairstyle. ` +
+        `Styling: ${actionPlan}. ` +
+        `Hair is the clear focal point — show the hairstyle in full, beautiful detail with excellent definition. ` +
+        `Personal color tone: ${personalColor}. ` +
+        `Framing: close-up portrait, face and full hair visible, front-facing. ` +
+        `Background: clean white or soft light studio. Natural, flattering lighting. ` +
+        `Style: high-quality salon portfolio photograph, realistic, professional.`;
+    const imageDataUrl = await generateImageFromText(geminiApiKey.value(), prompt);
+    console.log("[generateHairImage] 참고 이미지 생성:", imageDataUrl ? "성공" : "실패");
+    res.json({ imageDataUrl, synthesized: false });
 });
 // ============================================================
 // 3. 코디 이미지 생성
@@ -358,9 +425,9 @@ exports.generateOutfitImage = (0, https_1.onRequest)({ secrets: [geminiApiKey], 
         res.status(405).send("Method Not Allowed");
         return;
     }
-    const uid = await verifyAuth(req.headers.authorization);
+    const uid = await verifyAuthWithUsageCheck(req.headers.authorization);
     if (!uid) {
-        res.status(401).json({ error_message: "로그인이 필요합니다." });
+        res.status(401).json({ error_message: "로그인이 필요하거나 오늘의 분석 기록이 없습니다." });
         return;
     }
     const { prompt, bodyImageBase64, bodyMimeType } = req.body;
@@ -409,9 +476,9 @@ exports.generateItemImageFn = (0, https_1.onRequest)({ secrets: [geminiApiKey], 
         res.status(405).send("Method Not Allowed");
         return;
     }
-    const uid = await verifyAuth(req.headers.authorization);
+    const uid = await verifyAuthWithUsageCheck(req.headers.authorization);
     if (!uid) {
-        res.status(401).json({ error_message: "로그인이 필요합니다." });
+        res.status(401).json({ error_message: "로그인이 필요하거나 오늘의 분석 기록이 없습니다." });
         return;
     }
     const { itemDescription } = req.body;
