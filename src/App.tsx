@@ -1317,9 +1317,7 @@ export default function App() {
     const { hair, items, imagen_prompt } = response.recommendations;
 
     // 1) 헤어스타일 이미지 (사용자 얼굴 사진 기반 합성 → 텍스트→이미지 폴백)
-    // NOTE: 헤어는 Canvas 복원 미적용 — 셀카에서 머리카락이 얼굴 타원과 겹쳐
-    // 원본을 덮으면 새 헤어스타일도 함께 되돌아가는 역효과 발생.
-    // 얼굴 보존은 프롬프트(쌍꺼풀·얼굴형 금지 명시)에만 의존.
+    // synthesized 성공 시 Canvas로 얼굴 이목구비 복원 (Gemini가 미세하게 바꾼 얼굴 특징 원상복구)
     setHairImageLoading(true);
     const hairP = generateHairStyleImage(
       hair.style_name,
@@ -1334,10 +1332,25 @@ export default function App() {
       hairTexture,
       fashionStyles,
     )
-      .then(({ imageDataUrl, synthesized }) => {
-        if (imageDataUrl) setHairImageUrl(imageDataUrl);
+      .then(async ({ imageDataUrl, synthesized }) => {
+        if (!imageDataUrl) return null;
         setHairImageSynthesized(synthesized);
-        return imageDataUrl ?? null;
+        // 얼굴 사진 기반 합성 성공 시 Canvas로 얼굴 이목구비 복원
+        if (synthesized && faceImageBase64 && faceMimeType) {
+          try {
+            const restored = await restoreOriginalFace(
+              `data:${faceMimeType};base64,${faceImageBase64}`,
+              imageDataUrl,
+              "hair",
+            );
+            setHairImageUrl(restored);
+            return restored;
+          } catch {
+            // Canvas 복원 실패 시 Gemini 결과 그대로 사용
+          }
+        }
+        setHairImageUrl(imageDataUrl);
+        return imageDataUrl;
       })
       .catch(() => null as string | null)
       .finally(() => setHairImageLoading(false));
