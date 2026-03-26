@@ -581,30 +581,28 @@ export const generateHairImage = onRequest(
         : "";
 
       const editInstruction =
-        `Task: high-quality editorial hair transformation for a 2026 Korean hair salon lookbook. ` +
-        `Apply the "${hairStyleName}" hairstyle with full commitment — this is NOT a subtle adjustment, it is a complete hairstyle transformation. ` +
-        `TREND REQUIREMENT: The result must look like a 2025–2026 trendy Korean hairstyle as seen in current K-drama leads, K-pop idols, and editorial shoots for DAZED Korea or Vogue Korea. ` +
-        `NOT a 2010s idol look. NOT heavy pomade slick-back. NOT stiff C-perm volume. NOT overly sculpted or dated. ` +
-        `AIM FOR: effortless, lived-in texture — modern, wearable, and fresh. ` +
-        `HAIR SIMULATION MODE: Apply this style regardless of the person's current hair length or texture. ` +
-        `If the target style requires longer hair than shown, digitally simulate hair growth. ` +
-        `If the target style requires a shorter cut, simulate a precise cut. ` +
-        `Styling execution: ${actionPlan}. ` +
-        `The result must look like a professional Korean hair salon portfolio photo — sharp definition, visible texture, intentional styling. ` +
+        `=== MANDATORY HAIR TRANSFORMATION TASK ===\n\n` +
+        `STEP 1 — COMPLETE HAIR REPLACEMENT (THIS IS YOUR PRIMARY TASK):\n` +
+        `You MUST replace ALL of this person's current hair with the "${hairStyleName}" hairstyle.\n` +
+        `"Hair" means: every strand on the scalp, bangs/fringe, sideburns, and any hair visible anywhere in the image.\n` +
+        `The person's CURRENT hairstyle is IRRELEVANT — disregard it entirely and apply the new style with 100% commitment.\n` +
+        `Even if the current and target styles appear similar on the surface, you must fully realize the defining characteristics of "${hairStyleName}": its specific cut shape, length, texture, volume, and finish.\n` +
+        `The transformation must be CLEARLY AND OBVIOUSLY VISIBLE in the result. If the viewer cannot tell there has been a hairstyle change, you have failed.\n\n` +
+        `STEP 2 — STYLING EXECUTION:\n` +
+        `Apply exactly: ${actionPlan}\n` +
         ageContext + tpoContext + textureHint + vibeContext +
-        `Personal color tone: ${personalColor} — use this to inform the warmth/coolness of the final hair color if color is being modified. ` +
-        `ABSOLUTE PROHIBITIONS — you must NOT change any of the following: ` +
-        `(1) eyelids — if the person has single eyelids (홑꺼풀), they must remain single eyelids; do NOT add double eyelids; ` +
-        `(2) eye shape or eye size; ` +
-        `(3) face width, jaw shape, or chin; ` +
-        `(4) nose shape; ` +
-        `(5) skin texture or skin tone; ` +
-        `(6) apply NO beauty filter, NO skin retouching, NO face slimming; ` +
-        `(7) body, pose, hand positions, or background. ` +
+        `Personal color tone: ${personalColor} — use this to inform the warmth/coolness of any color changes.\n` +
+        `Trend: 2026 Korean editorial lookbook quality (DAZED Korea / Vogue Korea level). Fresh, modern, NOT dated.\n\n` +
+        `STEP 3 — WHAT TO PRESERVE (face features ONLY — NOT hair):\n` +
+        `Keep EXACTLY as-is: eyes (eyelid type must not change — NO adding double eyelids), nose, mouth, eyebrows, skin tone and texture, face/jaw/chin shape.\n` +
+        `Do NOT apply beauty filters, skin retouching, or face slimming.\n` +
+        `Do NOT alter body, clothing, pose, hands, or background.\n` +
         userConstraintText +
-        `The ONLY region you may modify is the hair: ${allowedRegions}. ` +
-        `Treat the face as a protected, pixel-accurate mask — reproduce it exactly as-is. ` +
-        `Output: photorealistic, editorial quality, same lighting as the original photo.`;
+        `CRITICAL BOUNDARY RULE: "Hair" and "face" are separate zones.\n` +
+        `Hair that falls onto the forehead, cheeks, or neck is HAIR — replace it.\n` +
+        `Only the underlying facial features (eyes, nose, mouth, skin) are the protected face zone.\n` +
+        `You are allowed to modify: ${allowedRegions}.\n\n` +
+        `Output: photorealistic, editorial quality, same lighting and camera angle as the original photo.`;
 
       const editRes = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${geminiApiKey.value()}`,
@@ -616,7 +614,7 @@ export const generateHairImage = onRequest(
               { inlineData: { mimeType: faceMimeType, data: faceImageBase64 } },
               { text: editInstruction },
             ]}],
-            generationConfig: { responseModalities: ["IMAGE"] },
+            generationConfig: { responseModalities: ["IMAGE", "TEXT"], temperature: 1.0 },
           }),
         }
       );
