@@ -40,10 +40,14 @@ export function restoreOriginalFace(
         //                - 얼굴이 이미지 상단 15% 정도에 위치
         let cx: number, cy: number, rx: number, ry: number;
         if (mode === "hair") {
+          // 핵심 원칙: 눈~턱(내부 이목구비)만 복원, 앞머리·사이드 헤어 영역은 건드리지 않음
+          // cy를 낮게(0.52) → 이마/앞머리 위치(H*0.15~0.30)를 복원 영역 밖으로 배제
+          // rx를 좁게(0.19) → 양쪽 사이드 헤어 영역을 복원 영역 밖으로 배제
+          // 이렇게 해야 Gemini가 합성한 새 헤어를 원본으로 덮어쓰지 않음
           cx = W * 0.50;
-          cy = H * 0.42;  // 얼굴 중심 (이마보다 약간 아래)
-          rx = W * 0.32;  // 얼굴 가로 폭 64%
-          ry = H * 0.24;  // 얼굴 세로 높이 48% → 이마 위 헤어는 AI 결과 유지
+          cy = H * 0.52;  // 코/입 레벨 (기존 0.42에서 하강)
+          rx = W * 0.19;  // 내부 얼굴 너비만 (기존 0.32에서 축소)
+          ry = H * 0.17;  // 눈 위~턱 (기존 0.24에서 축소)
         } else {
           cx = W * 0.50;
           cy = H * 0.13;  // 전신 사진에서 머리 중심
@@ -71,12 +75,15 @@ export function restoreOriginalFace(
         fc.save();
         fc.translate(cx, cy);
         fc.scale(rx / maxR, ry / maxR);  // 원형 그라디언트를 타원으로 변환
-        const grad = fc.createRadialGradient(0, 0, maxR * 0.45, 0, 0, maxR * 1.25);
+        // 그라디언트를 이전보다 훨씬 날카롭게: 복원 영역 경계를 tighter하게 유지해야
+        // 사이드 헤어·앞머리 영역으로 번지지 않음
+        const grad = fc.createRadialGradient(0, 0, maxR * 0.35, 0, 0, maxR);
         grad.addColorStop(0, "rgba(0,0,0,1)");
-        grad.addColorStop(0.6, "rgba(0,0,0,0.95)");
+        grad.addColorStop(0.55, "rgba(0,0,0,0.92)");
+        grad.addColorStop(0.85, "rgba(0,0,0,0.3)");
         grad.addColorStop(1, "rgba(0,0,0,0)");
         fc.beginPath();
-        fc.arc(0, 0, maxR * 1.25, 0, Math.PI * 2);
+        fc.arc(0, 0, maxR, 0, Math.PI * 2);  // 기존 maxR*1.25 → maxR (번짐 방지)
         fc.fillStyle = grad;
         fc.fill();
         fc.restore();

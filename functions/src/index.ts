@@ -558,21 +558,29 @@ export const generateHairImage = onRequest(
       const constraintLine = constraintParts.length > 0 ? constraintParts.join(" ") + " " : "";
 
       const editInstruction =
-        `Apply a natural hairstyle change to this portrait photo.\n` +
-        `The result must look like the SAME PERSON photographed from the SAME ANGLE after a salon appointment.\n\n` +
-        `CHANGE ONLY: The hair — its cut shape, length, texture, volume, and finish.\n` +
-        `Target hairstyle: "${hairStyleName}"\n` +
-        `Styling: ${actionPlan}\n` +
-        ageContext + tpoContext + textureHint + vibeContext + constraintLine + `\n` +
-        `Personal color: ${personalColor}. Style: 2026 Korean salon, natural and wearable.\n\n` +
-        `KEEP IDENTICAL — do NOT change any of these:\n` +
-        `- Photo angle and camera perspective (same viewpoint as original)\n` +
-        `- Background scene (same environment visible behind the person)\n` +
-        `- Face: eyes and eyelid type (NO adding double eyelids), nose, mouth, eyebrows, skin tone, face shape and jaw\n` +
-        `- No beauty filter, no skin retouching, no face slimming\n` +
-        `- Clothing, body posture, hand positions\n` +
-        `- Lighting direction and color temperature\n\n` +
-        `The transformation must look photorealistic — as if the person actually got this haircut. Same photo, new hair only.`;
+        `TASK: Replace this person's hairstyle with a completely new one.\n\n` +
+        `━━ NEW HAIRSTYLE ━━\n` +
+        `Style: "${hairStyleName}"\n` +
+        `How to do it: ${actionPlan}\n` +
+        (ageContext     ? `${ageContext}\n`     : "") +
+        (tpoContext     ? `${tpoContext}\n`     : "") +
+        (textureHint   ? `${textureHint}\n`    : "") +
+        (vibeContext   ? `${vibeContext}\n`    : "") +
+        (constraintLine ? `${constraintLine}\n` : "") +
+        `Personal color: ${personalColor}. Reference: 2026 Korean salon editorial.\n\n` +
+        `━━ WHAT TO CHANGE (hair only) ━━\n` +
+        `- Completely replace ALL of the current hair with the target hairstyle\n` +
+        `- Change the cut shape, length, volume, texture, and finish — make it OBVIOUS\n` +
+        `- If the original has long hair and the target is shorter, actually make it SHORT\n` +
+        `- If the original has straight hair and the target has waves, actually add waves\n` +
+        `- The viewer must immediately recognize this as a completely different hairstyle\n` +
+        `- A subtle or nearly-invisible change is a FAILURE — be bold and clear\n\n` +
+        `━━ WHAT NOT TO CHANGE (everything except hair) ━━\n` +
+        `- Eyes: keep exact eyelid shape — do NOT add double eyelids under any circumstance\n` +
+        `- Nose, mouth, eyebrows: pixel-accurate, no modification\n` +
+        `- Skin: no retouching, no smoothing, no beauty filter, no face slimming\n` +
+        `- Camera angle, background, clothing, body posture, lighting: identical\n\n` +
+        `RESULT: Same person, same photo — but with a dramatically different, clearly visible new hairstyle. Photorealistic.`;
 
       const editRes = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${geminiApiKey.value()}`,
@@ -584,7 +592,7 @@ export const generateHairImage = onRequest(
               { inlineData: { mimeType: faceMimeType, data: faceImageBase64 } },
               { text: editInstruction },
             ]}],
-            generationConfig: { responseModalities: ["IMAGE", "TEXT"], temperature: 0.7 },
+            generationConfig: { responseModalities: ["IMAGE", "TEXT"], temperature: 0.85 },
           }),
         }
       );
