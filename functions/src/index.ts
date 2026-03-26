@@ -496,10 +496,126 @@ export const analyzeStyle = onRequest(
 );
 
 // ============================================================
-// 2. 헤어 스타일 이미지 합성 (사용자 사진 기반 편집 → 실패 시 참고 이미지)
+// 헤어 합성 헬퍼 함수들
+// ============================================================
+
+/** GCP 메타데이터 서버에서 서비스 계정 액세스 토큰 획득 */
+async function getGCPAccessToken(): Promise<string> {
+  const res = await fetch(
+    "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
+    { headers: { "Metadata-Flavor": "Google" } }
+  );
+  if (!res.ok) throw new Error(`GCP metadata token fetch failed: ${res.status}`);
+  const data = await res.json() as { access_token: string };
+  return data.access_token;
+}
+
+/** Gemini 2.5 Flash Image로 헤어 세그멘테이션 마스크(B&W) 생성 */
+async function generateHairMask(
+  apiKey: string,
+  imageBase64: string,
+  mimeType: string
+): Promise<string | null> {
+  const maskPrompt =
+    `Create a precise hair segmentation mask for this portrait photo.\n` +
+    `Output a BLACK AND WHITE image with the EXACT same dimensions as the input:\n` +
+    `- WHITE (#FFFFFF) pixels = ALL hair: scalp hair, bangs/fringe on forehead, sideburns, every visible hair strand\n` +
+    `- BLACK (#000000) pixels = everything else: face skin, forehead skin, eyes, nose, mouth, ears, neck, body, clothing, background\n` +
+    `CRITICAL RULES:\n` +
+    `1. Hair strands that fall onto the forehead or cheeks = WHITE\n` +
+    `2. Skin beneath the hair parting = BLACK\n` +
+    `3. The mask must be pixel-accurate with clean edges\n` +
+    `Output ONLY the mask image. No text, no borders, just the binary mask.`;
+
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${apiKey}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [
+          { inlineData: { mimeType, data: imageBase64 } },
+          { text: maskPrompt },
+        ]}],
+        generationConfig: { responseModalities: ["IMAGE", "TEXT"], temperature: 0.2 },
+      }),
+    }
+  );
+  const data = await res.json() as {
+    candidates?: Array<{ content: { parts: Array<{ inlineData?: { mimeType: string; data: string } }> } }>;
+    error?: { message: string };
+  };
+  const imagePart = data.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+  if (!res.ok || data.error || !imagePart?.inlineData) {
+    console.warn("[generateHairMask] 마스크 생성 실패:", data.error?.message);
+    return null;
+  }
+  console.log("[generateHairMask] 마스크 생성 성공");
+  return imagePart.inlineData.data; // base64 PNG
+}
+
+/** Vertex AI Imagen 3 inpainting으로 마스크 영역(헤어)에 새 스타일 삽입 */
+async function inpaintHairWithImagen(
+  accessToken: string,
+  originalBase64: string,
+  maskBase64: string,
+  prompt: string
+): Promise<string | null> {
+  const endpoint =
+    "https://us-central1-aiplatform.googleapis.com/v1/projects/lyra-491003/locations/us-central1/publishers/google/models/imagen-3.0-capability-001:predict";
+
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({
+      instances: [{
+        prompt,
+        referenceImages: [
+          {
+            referenceType: "REFERENCE_TYPE_RAW",
+            referenceId: 0,
+            referenceImage: { bytesBase64Encoded: originalBase64 },
+          },
+          {
+            referenceType: "REFERENCE_TYPE_MASK",
+            referenceId: 1,
+            referenceImage: { bytesBase64Encoded: maskBase64 },
+            maskImageConfig: {
+              maskMode: "MASK_MODE_USER_PROVIDED",
+              dilation: 0.03,
+            },
+          },
+        ],
+      }],
+      parameters: {
+        editMode: "EDIT_MODE_INPAINT_INSERTION",
+        editConfig: { baseSteps: 50 },
+        sampleCount: 1,
+      },
+    }),
+  });
+
+  const data = await res.json() as {
+    predictions?: Array<{ bytesBase64Encoded: string; mimeType?: string }>;
+    error?: { message: string; code: number };
+  };
+
+  if (!res.ok || data.error || !data.predictions?.[0]?.bytesBase64Encoded) {
+    console.warn("[inpaintHairWithImagen] Imagen inpainting 실패:", JSON.stringify(data.error));
+    return null;
+  }
+  console.log("[inpaintHairWithImagen] Imagen inpainting 성공");
+  return data.predictions[0].bytesBase64Encoded;
+}
+
+// ============================================================
+// 2. 헤어 스타일 이미지 합성 (Imagen 3 inpainting → Gemini 편집 → 참고 이미지)
 // ============================================================
 export const generateHairImage = onRequest(
-  { secrets: [geminiApiKey], region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public", serviceAccount: "lyra-491003@appspot.gserviceaccount.com" },
+  { secrets: [geminiApiKey], region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public", serviceAccount: "lyra-491003@appspot.gserviceaccount.com", timeoutSeconds: 180, memory: "512MiB" },
   async (req, res) => {
     if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
 
@@ -520,26 +636,16 @@ export const generateHairImage = onRequest(
       fashionStyles?: string[];
     };
 
-    // 얼굴 사진이 있으면 → 사용자 사진에 헤어 합성
+    // 얼굴 사진이 있으면 → Imagen 3 inpainting 파이프라인
     if (faceImageBase64 && faceMimeType) {
       if (!validateImageSize(faceImageBase64)) {
         res.status(413).json({ error_message: "이미지 크기가 너무 큽니다. (최대 10MB)" });
         return;
       }
 
-      const ageContext = ageGroup
-        ? `Target age group: ${ageGroup} — choose a cut that is trendy and popular for this generation right now. `
-        : "";
-
-      const tpoContext = tpo
-        ? `Occasion (TPO): [${tpo.category} — ${tpo.sub_category}] — adjust neatness and polish level to match this setting, but keep the hairstyle modern and stylish, not generic. `
-        : "";
-
-      const textureHint = hairTexture && hairTexture !== "직모"
-        ? `Natural hair texture: ${hairTexture} — work WITH this texture to create definition and movement rather than fighting it. `
-        : hairTexture === "직모"
-          ? `Natural hair texture: straight — use product to add volume and structure. `
-          : "";
+      const noDye   = avoidHair?.includes("염색 불가");
+      const noPerm  = avoidHair?.includes("펌 불가");
+      const noBangs = avoidHair?.includes("앞머리 싫음");
 
       const styleVibeMap: Record<string, string> = {
         "스트릿": "street-fashion editorial",
@@ -554,55 +660,72 @@ export const generateHairImage = onRequest(
       const vibeDesc = fashionStyles?.length
         ? fashionStyles.map((s) => styleVibeMap[s] ?? s).join(" / ")
         : null;
+
+      // ── STEP 1: Gemini로 헤어 마스크 생성 ──────────────────
+      const maskBase64 = await generateHairMask(geminiApiKey.value(), faceImageBase64, faceMimeType);
+
+      // ── STEP 2: Imagen 3 inpainting ────────────────────────
+      if (maskBase64) {
+        try {
+          const accessToken = await getGCPAccessToken();
+
+          const genderDesc = gender === "여성" ? "Korean woman" : "Korean man";
+          const ageDesc    = ageGroup ? `, ${ageGroup}` : "";
+          const tpoDesc    = tpo ? ` Occasion: ${tpo.category} — ${tpo.sub_category}.` : "";
+          const vibeText   = vibeDesc ? ` Style aesthetic: ${vibeDesc}.` : "";
+          const textureText = hairTexture && hairTexture !== "직모"
+            ? ` Natural hair texture: ${hairTexture} — enhance it.`
+            : "";
+          const constraintParts: string[] = [];
+          if (noDye)   constraintParts.push("Keep the exact natural hair color, no color change.");
+          if (noPerm)  constraintParts.push("Keep hair straight, no waves or curls.");
+          if (noBangs) constraintParts.push("No bangs or fringe, forehead must remain clear.");
+          const constraintText = constraintParts.length > 0 ? " " + constraintParts.join(" ") : "";
+
+          const imagenPrompt =
+            `"${hairStyleName}" hairstyle on a ${genderDesc}${ageDesc}. ` +
+            `Styling: ${actionPlan}.` +
+            `${tpoDesc}${vibeText}${textureText}${constraintText} ` +
+            `Personal color tone: ${personalColor}. ` +
+            `2026 Korean hair salon editorial quality — fresh, modern, photorealistic. ` +
+            `NOT a dated style. NOT stiff C-perm. NOT heavy pomade slick-back.`;
+
+          const inpaintedBase64 = await inpaintHairWithImagen(accessToken, faceImageBase64, maskBase64, imagenPrompt);
+          if (inpaintedBase64) {
+            res.json({ imageDataUrl: `data:image/png;base64,${inpaintedBase64}`, synthesized: true });
+            return;
+          }
+        } catch (e) {
+          console.warn("[generateHairImage] Imagen inpainting 예외:", e instanceof Error ? e.message : e);
+        }
+      }
+
+      // ── STEP 3: Gemini 직접 편집 폴백 (마스크/inpainting 실패 시) ──
+      console.log("[generateHairImage] Imagen 실패 → Gemini 편집 폴백 시도");
+
+      const ageContext  = ageGroup ? `Target age group: ${ageGroup}. ` : "";
+      const tpoContext  = tpo ? `Occasion: [${tpo.category} — ${tpo.sub_category}]. ` : "";
+      const textureHint = hairTexture && hairTexture !== "직모"
+        ? `Natural hair texture: ${hairTexture} — work WITH this texture. `
+        : hairTexture === "직모" ? `Natural hair texture: straight. ` : "";
       const vibeContext = vibeDesc
-        ? `Style vibe to convey: [${vibeDesc}] — the hairstyle must feel coherent with this aesthetic. Even within a formal occasion, interpret the cut through this lens (e.g., a neatly styled textured crop, not a plain comb-over). `
+        ? `Style vibe: [${vibeDesc}] — hairstyle must match this aesthetic. `
         : "";
-
-      const noDye   = avoidHair?.includes("염색 불가");
-      const noPerm  = avoidHair?.includes("펌 불가");
-      const noBangs = avoidHair?.includes("앞머리 싫음");
-
-      // 허용 영역: 제약에 따라 동적 조정
-      const allowedRegions = [
-        "length",
-        "cut shape",
-        noPerm ? null : "texture and movement",
-        noDye  ? null : "color",
-      ].filter(Boolean).join(", ");
-
-      // 사용자 제약 금지 조항
       const userConstraints: string[] = [];
-      if (noDye)   userConstraints.push("(USER CONSTRAINT) do NOT change hair color in any way — keep the person's exact natural hair color; no dyeing, no bleaching, no toning");
-      if (noPerm)  userConstraints.push("(USER CONSTRAINT) do NOT add waves, curls, or perm texture — keep the hair straight/natural");
-      if (noBangs) userConstraints.push("(USER CONSTRAINT) do NOT add bangs or fringe — keep the forehead clear");
-
-      const userConstraintText = userConstraints.length > 0
-        ? userConstraints.map((c, i) => `(${i + 8}) ${c}`).join("; ") + ". "
-        : "";
+      if (noDye)   userConstraints.push("do NOT change hair color");
+      if (noPerm)  userConstraints.push("do NOT add waves or curls");
+      if (noBangs) userConstraints.push("do NOT add bangs");
+      const constraintLine = userConstraints.length > 0 ? `User constraints: ${userConstraints.join("; ")}. ` : "";
 
       const editInstruction =
-        `=== MANDATORY HAIR TRANSFORMATION TASK ===\n\n` +
-        `STEP 1 — COMPLETE HAIR REPLACEMENT (THIS IS YOUR PRIMARY TASK):\n` +
-        `You MUST replace ALL of this person's current hair with the "${hairStyleName}" hairstyle.\n` +
-        `"Hair" means: every strand on the scalp, bangs/fringe, sideburns, and any hair visible anywhere in the image.\n` +
-        `The person's CURRENT hairstyle is IRRELEVANT — disregard it entirely and apply the new style with 100% commitment.\n` +
-        `Even if the current and target styles appear similar on the surface, you must fully realize the defining characteristics of "${hairStyleName}": its specific cut shape, length, texture, volume, and finish.\n` +
-        `The transformation must be CLEARLY AND OBVIOUSLY VISIBLE in the result. If the viewer cannot tell there has been a hairstyle change, you have failed.\n\n` +
-        `STEP 2 — STYLING EXECUTION:\n` +
-        `Apply exactly: ${actionPlan}\n` +
-        ageContext + tpoContext + textureHint + vibeContext +
-        `Personal color tone: ${personalColor} — use this to inform the warmth/coolness of any color changes.\n` +
-        `Trend: 2026 Korean editorial lookbook quality (DAZED Korea / Vogue Korea level). Fresh, modern, NOT dated.\n\n` +
-        `STEP 3 — WHAT TO PRESERVE (face features ONLY — NOT hair):\n` +
-        `Keep EXACTLY as-is: eyes (eyelid type must not change — NO adding double eyelids), nose, mouth, eyebrows, skin tone and texture, face/jaw/chin shape.\n` +
-        `Do NOT apply beauty filters, skin retouching, or face slimming.\n` +
-        `Do NOT alter body, clothing, pose, hands, or background.\n` +
-        userConstraintText +
-        `CRITICAL BOUNDARY RULE: "Hair" and "face" are separate zones.\n` +
-        `Hair that falls onto the forehead, cheeks, or neck is HAIR — replace it.\n` +
-        `Only the underlying facial features (eyes, nose, mouth, skin) are the protected face zone.\n` +
-        `You are allowed to modify: ${allowedRegions}.\n\n` +
-        `Output: photorealistic, editorial quality, same lighting and camera angle as the original photo.`;
+        `=== MANDATORY HAIR TRANSFORMATION ===\n` +
+        `Replace ALL of this person's hair with the "${hairStyleName}" hairstyle. ` +
+        `Apply: ${actionPlan}. ` +
+        ageContext + tpoContext + textureHint + vibeContext + constraintLine +
+        `Personal color: ${personalColor}. Trend: 2026 Korean editorial. NOT dated.\n` +
+        `PRESERVE exactly: eyes, eyelid type (NO double eyelids), nose, mouth, skin, face shape, body, background.\n` +
+        `Hair = scalp/strands/bangs. Face skin = separate protected zone.\n` +
+        `Transformation must be CLEARLY VISIBLE. Output: photorealistic, same lighting.`;
 
       const editRes = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${geminiApiKey.value()}`,
@@ -618,19 +741,17 @@ export const generateHairImage = onRequest(
           }),
         }
       );
-
       const editData = await editRes.json() as {
         candidates?: Array<{ content: { parts: Array<{ inlineData?: { mimeType: string; data: string } }> } }>;
         error?: { message: string };
       };
-
       const editPart = editData.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
       if (editRes.ok && !editData.error && editPart?.inlineData) {
-        console.log("[generateHairImage] 얼굴 합성 성공");
+        console.log("[generateHairImage] Gemini 편집 폴백 성공");
         res.json({ imageDataUrl: `data:${editPart.inlineData.mimeType};base64,${editPart.inlineData.data}`, synthesized: true });
         return;
       }
-      console.warn("[generateHairImage] 얼굴 합성 실패, 참고 이미지로 폴백:", editData.error?.message);
+      console.warn("[generateHairImage] Gemini 편집 폴백도 실패, 참고 이미지로 최종 폴백");
     }
 
     // 얼굴 사진 없거나 합성 실패 시 → 텍스트→이미지 참고 이미지 생성
