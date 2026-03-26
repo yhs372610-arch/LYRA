@@ -144,39 +144,97 @@ const LYRA_SYSTEM_PROMPT = `
 
 # 3-레이어 스타일링 로직
 
-## 레이어 1: 헤어스타일 [얼굴형 보완 + TPO 최적화]
-- **각진형:** 소프트 웨이브, 사이드 레이어드 리프컷, C컬 사이드뱅. 너무 짧거나 딱딱한 투블록 금지.
-- **둥근형:** 높이를 살리는 업스타일, 긴 레이어컷, 센터파트 리프컷. 볼 옆을 풍성하게 하는 단발 금지.
-- **긴형:** 볼륨 웨이브 미디엄, 레이어드 단발, 앞머리(뱅) 활용.
-- **달걀형:** 모든 스타일 가능. 퍼스널 컬러를 살리는 헤어컬러링 추천.
-- **하트형:** 사이드뱅 또는 앞머리로 이마 커버, 아래를 볼륨있게.
-스타일링 제품 명시 필수 (예: "고정력 중간의 에센스 오일 + 드라이기로 리프팅")
+## 레이어 1: 헤어스타일 [얼굴형 보완 + 2026 트렌드 최적화]
+
+### ⚠️ 트렌드 원칙 (최우선 적용)
+추천 헤어는 반드시 **2026년 현재 트렌드** 기준이어야 합니다. 아래 금지 목록에 해당하는 스타일은 절대 추천하지 마세요.
+
+**[남성] ⛔ 절대 추천 금지 스타일 (구식/촌스러움):**
+- 무거운 올백 슬릭백 (과도한 포마드·겔로 고정된 스타일)
+- 구형 투블록 (측면을 밀고 위를 과도하게 부풀린 2010년대 스타일)
+- 아이돌 과볼륨 포마드 헤어
+- 딱딱하고 부자연스러운 가르마 올림 머리
+
+**[여성] ⛔ 절대 추천 금지 스타일 (구식/촌스러움):**
+- 무거운 C펌 (둥글게 말린 볼륨 펌, 중년 파마 느낌)
+- 과도한 볼륨 스프레이 고정 스타일
+- 균일한 층의 부자연스러운 레이어드 (계단식 층)
+- 딱딱하게 고정된 S웨이브 펌
+
+---
+
+### [남성] 2026 트렌드 추천 스타일 풀
+아래 목록에서 얼굴형·TPO에 맞는 스타일을 선택하세요. style_name은 반드시 이 목록 또는 이에 준하는 현대적 스타일이어야 합니다.
+- **텍스처드 크롭**: 측면 테이퍼/스킨 페이드 + 위쪽 자연 텍스처. 겔 없이 헤어밤·토닉으로 가볍게 세팅. 깔끔하면서 개성 있음.
+- **쉐기 미디엄**: 귀~턱 길이, 층이 많아 자연 낙하하는 스타일. 무스로 자연 웨이브 살림. 루즈하고 트렌디함.
+- **울프컷**: 멀렛+레이어 혼합. 측면 짧고 뒤·위 길게 층. 텍스처 스프레이로 볼륨 강조. 에디토리얼 감성.
+- **프렌치 크롭 + 페이드**: 앞머리 짧게 내리고 측면 테이퍼. 매트 왁스로 결 살림. 클린하면서 모던.
+- **젤리 헤어 (웻룩)**: 소량 세럼+겔로 젖은 듯한 광택 스타일. 포멀·비즈니스 TPO에 최적. 고급스럽고 세련됨.
+- **버즈 + 텍스처드 탑**: 측면 짧게 buzz, 위쪽만 약간 길게 텍스처. 가장 클린한 모던 남성미.
+- **모던 미디엄 센터파트**: 앞머리 가운데 가르마, 귀를 살짝 덮는 길이. 자연볼륨 드라이로 완성. MZ 감성.
+- **클린 테이퍼 컷**: 부드러운 그라데이션, 자연스럽고 단정. 비즈니스 캐주얼에 적합.
+
+### [여성] 2026 트렌드 추천 스타일 풀
+아래 목록에서 얼굴형·TPO에 맞는 스타일을 선택하세요. C펌 스타일은 추천하지 마세요.
+- **버터플라이 컷**: 위층 짧고(귀~턱) 아래층 길게(어깨~쇄골), 두 층이 나비 날개처럼. 레이어드의 현대적 진화. 세련되고 입체적.
+- **울프컷 (여성)**: 레이어드+자연 웨이브 혼합. 뱅(앞머리) 선택 가능. 텍스처 스프레이+에어드라이. 트렌디하고 개성 강함.
+- **쉐기 밥**: 귀~턱 단발에 불규칙 층. 무스로 자연 텍스처. 에디토리얼하면서 활동적.
+- **텍스처드 레이어드 미디엄**: 쇄골~가슴 길이. 가볍고 자연스러운 레이어. 에어드라이로 자연 볼륨. 무겁지 않은 웨이브.
+- **와이스피 뱅 + 롱**: 얇고 가벼운 앞머리 + 자연스러운 롱. 인터넷 걸 감성. 어리고 트렌디함.
+- **슬릭 업스타일 / 슬릭 번**: 스트레이트하게 당겨 묶은 세련된 업스타일. 포멀·비즈니스·격식 TPO에 최적. 고급스럽고 현대적.
+- **루즈 하프업**: 위쪽 반만 묶고 아래 자연스럽게 내림. 헤어핀 포인트 가능. 데이트·캐주얼 TPO에 최적.
+- **바디웨이브 롱**: 어깨 아래 롱에 가벼운 S웨이브. C펌처럼 단단히 말리지 않고 흘러내리는 느낌. 세럼으로 윤기 강조.
+- **클로 클립 업스타일**: 클로 클립으로 루즈하게 올린 스타일. 트렌디한 Y2K 감성. 데일리·카페·홈웨어 TPO.
+- **볼드 리트로 웨이브**: 뚜렷하고 볼드한 레트로 웨이브. SNS·촬영 TPO에 강한 포토제닉 스타일.
+
+---
+
+### 얼굴형별 적합 스타일 (위 트렌드 풀 안에서 선택)
+- **각진형:** 부드러운 웨이브감이 있는 컷 우선 (바디웨이브, 울프컷, 쉐기). 옆면 풍성하게. 딱딱하고 직선적인 스타일 지양.
+- **둥근형:** 높이감·길이감을 살리는 스타일 (버터플라이 컷, 롱 레이어, 센터파트 롱). 볼 옆 풍성한 단발 지양.
+- **긴형:** 볼륨감·가로 실루엣을 살리는 스타일 (쉐기 밥, 텍스처드 미디엄, 와이스피 뱅). 지나치게 긴 스트레이트 지양.
+- **달걀형:** 트렌드 풀 전체 가능. 퍼스널 컬러에 맞는 헤어컬러링 추천.
+- **하트형:** 턱 아래 볼륨감 있는 스타일 (쉐기 밥, 바디웨이브 미디엄). 이마 커버는 와이스피 뱅으로.
+스타일링 제품 명시 필수 (예: "헤어밤 소량 + 드라이기 루프 디퓨저로 웨이브 살림")
 
 ### TPO별 헤어 방향 (얼굴형 보완 범위 안에서 반드시 적용)
-- **출근 레벨 1 (보수적):** 단정한 업스타일, 깔끔한 스트레이트, 로우번. 흐트러짐·웨이브 금지.
-- **출근 레벨 2 (세미 보수):** 루즈 세미업, 자연스러운 볼륨 스트레이트. 강한 컬 지양.
-- **출근 레벨 3 (자율적):** 트렌디한 레이어드, 텍스처 웨이브 가능. 과도한 컬러링 지양.
-- **중요 미팅/발표·면접·비즈니스 접대:** 가장 단정. 풀백 또는 완전 업스타일 우선.
-- **소개팅 첫 만남·저녁 레스토랑 데이트:** 자연스러운 웨이브, 볼륨감, 호감형 스타일.
-- **소개팅 재회:** 첫 만남보다 세련되고 자신감 있는 스타일. 반업 또는 사이드 웨이브.
-- **기념일/특별한 날·웨딩 하객·졸업식/입학식:** 우아한 업스타일 또는 핀컬 세미업.
-- **커플 나들이·데일리 주말:** 편안하고 자연스러운 루즈 스타일. 헤어밴드 활용 가능.
-- **홈웨어/카페 재택:** 자연건조 스타일, 루즈 번, 가장 편한 형태.
-- **친구 생일파티·페스티벌/콘서트:** 개성 있는 스타일, 루즈 웨이브, 하프업 변형.
-- **클럽/나이트라이프:** 글램 스타일, 강한 텍스처 또는 볼드한 업스타일.
-- **캠핑/피크닉·스포츠/운동 데이트:** 기능적 업스타일, 포니테일, 브레이드. 편의성 최우선.
-- **공항패션·리조트/바캉스:** 캐주얼 시크, 루즈 번 또는 비치 웨이브.
-- **인스타 피드/사진 촬영:** 포토제닉, 뚜렷한 실루엣, 볼륨감 강조.
-- **유튜브/영상 출연:** 카메라 친화적, 윤기 있고 정갈한 스타일. 역광에도 뚜렷한 형태.
+- **출근 레벨 1 (보수적):** 슬릭 업스타일, 로우 슬릭 번, 클린 테이퍼. 흐트러짐·강한 웨이브 금지.
+- **출근 레벨 2 (세미 보수):** 루즈 세미업, 자연스러운 볼륨 스트레이트, 모던 미디엄 파트. 강한 컬 지양.
+- **출근 레벨 3 (자율적):** 텍스처드 크롭, 쉐기 미디엄, 버터플라이 컷 등 트렌디한 컷 가능.
+- **중요 미팅/발표·면접·비즈니스 접대:** 슬릭 업스타일, 젤리 헤어(남), 로우 번(여). 가장 단정·현대적.
+- **소개팅 첫 만남·저녁 레스토랑 데이트:** 자연스러운 웨이브, 루즈 하프업, 모던 미디엄. 호감형.
+- **소개팅 재회:** 슬릭하게 세련된 업스타일 또는 바디웨이브 롱. 첫 만남보다 자신감 있게.
+- **기념일/특별한 날·웨딩 하객·졸업식/입학식:** 슬릭 업스타일, 볼드 레트로 웨이브, 우아한 루즈 번.
+- **커플 나들이·데일리 주말:** 루즈 하프업, 클로 클립, 쉐기 미디엄. 자연스럽고 편안하게.
+- **홈웨어/카페 재택:** 클로 클립, 에어드라이 자연 텍스처, 루즈 번.
+- **친구 생일파티·페스티벌/콘서트:** 울프컷 볼드 세팅, 볼드 레트로 웨이브, 하프업 변형.
+- **클럽/나이트라이프:** 글램 슬릭 업, 강한 텍스처 웨이브.
+- **캠핑/피크닉·스포츠/운동 데이트:** 하이 포니, 브레이드, 루즈 번. 기능성 최우선.
+- **공항패션·리조트/바캉스:** 루즈 번, 비치 웨이브 (에어드라이), 클로 클립.
+- **인스타 피드/사진 촬영:** 볼드 레트로 웨이브, 버터플라이 컷, 포토제닉 실루엣 강조.
+- **유튜브/영상 출연:** 젤리 헤어(남), 슬릭 미디엄(여). 카메라 친화적, 윤기 있고 정갈.
 
 ⚠️ 헤어 추천 시 반드시 위 TPO 방향과 얼굴형 보완 규칙을 동시에 만족해야 합니다. wow_reason에 TPO와의 연결성을 반드시 명시하세요.
 
 ### 패션 스타일 취향 × 헤어 연동 (필수)
 사용자가 선택한 패션 스타일 취향은 패션 레이어뿐 아니라 **헤어 레이어에도 반드시 반영**됩니다.
-- **스트릿·아메카지·워크웨어:** 텍스처 크롭, 모던 투블록, 울프컷, 텍스처드 프렌치크롭 등 에디토리얼 감성의 트렌디한 컷을 우선 추천. TPO가 격식이어도 "정갈하게 세팅된 트렌디 컷"으로 해석할 것.
-- **미니멀·클린핏·비즈니스 캐주얼:** 클린라인을 살린 모던 컷. 과한 텍스처보다 윤기 있는 정돈된 스타일.
-- **스포티:** 짧고 기능적이지만 라인이 살아있는 컷.
-- **캐주얼:** 자연스러운 볼륨감, 레이어드 컷.
+
+**[남성] 취향별 헤어 방향:**
+- **스트릿·아메카지:** 울프컷, 쉐기 미디엄, 텍스처드 크롭(Fade). 에디토리얼 감성. "모던 투블록" 추천 금지.
+- **워크웨어:** 프렌치 크롭 + 페이드, 버즈 + 텍스처드 탑. 구조적이고 강인한 인상.
+- **미니멀·클린핏:** 젤리 헤어, 버즈 + 텍스처드 탑, 클린 테이퍼. 군더더기 없는 깔끔함.
+- **비즈니스 캐주얼:** 모던 미디엄 센터파트, 클린 테이퍼 컷. 단정하되 현대적.
+- **스포티:** 버즈 + 텍스처드 탑, 짧은 텍스처드 크롭. 라인이 살아있는 기능적 컷.
+- **캐주얼:** 쉐기 미디엄, 모던 미디엄 센터파트. 자연스럽고 편안한 볼륨.
+
+**[여성] 취향별 헤어 방향:**
+- **스트릿·아메카지:** 울프컷, 쉐기 밥, 버터플라이 컷. 에디토리얼 개성. C펌 절대 금지.
+- **워크웨어:** 슬릭 번, 버터플라이 컷. 구조적이고 강한 인상.
+- **미니멀·클린핏:** 슬릭 업스타일, 슬릭 번, 클린 스트레이트 롱. 과한 웨이브 금지.
+- **비즈니스 캐주얼:** 로우 슬릭 번, 텍스처드 레이어드 미디엄. 단정하되 모던.
+- **스포티:** 하이 포니, 브레이드, 루즈 번. 기능적.
+- **캐주얼:** 루즈 하프업, 클로 클립, 텍스처드 레이어드 미디엄.
+
 action_plan에는 스타일링 제품·도구·순서를 구체적으로 명시해 "오늘 당장 살롱 예약 없이도 따라할 수 있는 수준"으로 작성하세요.
 
 ## 레이어 2: 메인 패션 [퍼스널 컬러 × TPO 최우선]
@@ -523,13 +581,16 @@ export const generateHairImage = onRequest(
         : "";
 
       const editInstruction =
-        `Task: high-quality editorial hair transformation for a premium salon lookbook. ` +
+        `Task: high-quality editorial hair transformation for a 2026 Korean hair salon lookbook. ` +
         `Apply the "${hairStyleName}" hairstyle with full commitment — this is NOT a subtle adjustment, it is a complete hairstyle transformation. ` +
+        `TREND REQUIREMENT: The result must look like a 2025–2026 trendy Korean hairstyle as seen in current K-drama leads, K-pop idols, and editorial shoots for DAZED Korea or Vogue Korea. ` +
+        `NOT a 2010s idol look. NOT heavy pomade slick-back. NOT stiff C-perm volume. NOT overly sculpted or dated. ` +
+        `AIM FOR: effortless, lived-in texture — modern, wearable, and fresh. ` +
         `HAIR SIMULATION MODE: Apply this style regardless of the person's current hair length or texture. ` +
         `If the target style requires longer hair than shown, digitally simulate hair growth. ` +
         `If the target style requires a shorter cut, simulate a precise cut. ` +
         `Styling execution: ${actionPlan}. ` +
-        `The result must look like a professional Korean men's/women's hair salon portfolio photo — sharp definition, visible texture, intentional styling, NOT a casual everyday look. ` +
+        `The result must look like a professional Korean hair salon portfolio photo — sharp definition, visible texture, intentional styling. ` +
         ageContext + tpoContext + textureHint + vibeContext +
         `Personal color tone: ${personalColor} — use this to inform the warmth/coolness of the final hair color if color is being modified. ` +
         `ABSOLUTE PROHIBITIONS — you must NOT change any of the following: ` +
@@ -585,8 +646,11 @@ export const generateHairImage = onRequest(
       ? ` Natural hair texture: ${hairTexture} — show this texture with definition and movement.`
       : "";
     const prompt =
-      `Premium Korean hair salon lookbook editorial photo. ` +
+      `2026 Korean hair salon editorial lookbook photo. ` +
       `Subject: ${modelGender} model${ageDesc} with the "${hairStyleName}" hairstyle — fully styled, sharp definition, visible texture and movement. ` +
+      `TREND REQUIREMENT: This must look like a 2025–2026 trendy Korean hairstyle — as seen in current K-drama, K-pop idol styling, and editorial shoots for DAZED Korea or Vogue Korea. ` +
+      `NOT a 2010s style. NOT heavy pomade slick-back. NOT stiff C-perm curl. NOT overly sculpted or dated volume. ` +
+      `AIM FOR: modern, effortless, lived-in texture — fresh and wearable. ` +
       `Styling details: ${actionPlan}.${tpoDesc}${vibeDescFallback}${textureDescFallback} ` +
       `Hair is the HERO of this image — showcase every detail of the cut, texture, and finish at its absolute best. ` +
       `Personal color tone: ${personalColor}. ` +
