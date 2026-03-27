@@ -221,6 +221,90 @@ const LYRA_SYSTEM_PROMPT = `
 
 ---
 
+### ⭐ [40대] 2026 나이대별 특화 스타일 풀
+
+> 40대 사용자에게는 아래 스타일 풀을 우선 적용하세요. 위 일반 풀도 참고 가능하나, 40대에 특화된 아이템을 최우선으로 선택해야 합니다.
+> **중요:** 현재 스타일과 반드시 눈에 띄는 변화를 줘야 합니다. 길이, 컷, 텍스처 중 최소 2가지 이상 다르게 추천하세요.
+
+**[40대 여성] 트렌디:**
+- **레이어드 볼륨 밥** (쇄골 위): 층을 넣어 얼굴을 감싸는 현대적 단발. 에어드라이 드라이어로 자연 볼륨. 젊고 세련된 인상.
+- **텍스처드 미디엄 울프컷**: 쇄골 길이 울프컷. 자연스러운 레이어와 뱅 선택 가능. 활동적이고 트렌디.
+- **소프트 바디웨이브 미디엄**: 어깨~쇄골 길이에 가볍게 흘러내리는 S웨이브. 무겁지 않고 우아함.
+- **세미업 + 루즈 웨이브 롱**: 아래쪽은 자연 웨이브 롱, 위쪽 반만 루즈하게 묶음. 격식과 트렌드 사이.
+- **슬릭 미디엄 파트**: 깔끔하게 가르마 내린 어깨 길이. 드라이어 브러시로 볼륨업. 세련되고 또렷한 인상.
+
+**[40대 여성] 무난:**
+- **클래식 레이어드 미디엄**: 어깨 길이, 가벼운 레이어. 어떤 TPO에도 잘 어울리는 안정적 선택.
+- **소프트 볼륨 단발**: 턱~어깨 길이, 끝을 살짝 안말음. 어려 보이고 관리 편함.
+- **자연스러운 스트레이트 세미롱**: 쇄골 아래 스트레이트. 세럼 후 드라이로 윤기 강조. 무난하면서 단정.
+- **루즈 번**: 낮게 묶거나 루즈하게 올린 스타일. 격식과 데일리 모두 소화.
+
+**[40대 남성] 트렌디:**
+- **텍스처드 슬릭백 (모던)**: 옆 테이퍼 + 위쪽 가볍게 뒤로. 겔보다 헤어왁스 또는 크림 사용. 기존 올백과 달리 가볍고 자연스러움.
+- **사이드파트 + 페이드**: 명확한 가르마 + 측면 페이드. 매트 포마드로 깔끔하게. 비즈니스·캐주얼 모두 OK.
+- **세미롱 텍스처드 (어깨 위)**: 볼륨감 있는 중간 길이. 텍스처 스프레이로 자연스럽게. 젊고 에너지 있는 인상.
+- **모던 센터파트 미디엄**: 앞머리 가운데로 자연스럽게 나눔. 헤어밤으로 마무리. 세련되고 트렌디.
+
+**[40대 남성] 무난:**
+- **클린 사이드파트**: 자연스러운 옆 가르마, 단정하게 정리. 비즈니스·격식에 최적.
+- **텍스처드 크롭 (부드러운)**: 가볍게 텍스처 살린 짧은 크롭. 관리 편하고 깔끔.
+- **클래식 테이퍼 컷**: 측면 부드러운 그라데이션. 안정적이고 신뢰감.
+
+---
+
+### ⭐ [50대 이상] 2026 나이대별 특화 스타일 풀
+
+> 50대 이상 사용자에게는 아래 스타일 풀을 우선 적용하세요. 품격과 트렌드를 동시에 잡는 것이 핵심입니다.
+> **중요:** 현재 스타일과 반드시 명확하게 다른 스타일을 추천하세요. "비슷하지만 조금 다른" 추천은 금지입니다.
+
+**[50대+ 여성] 트렌디:**
+- **세련된 숏 레이어드**: 짧은 픽시 또는 귀 아래 단발에 레이어. 윤기 있는 헤어 케어 제품 필수. 강하고 자신감 넘치는 인상.
+- **볼륨 웨이브 밥**: 턱 길이, 굵은 웨이브. 클립으로 볼륨 연출 후 고정. 생동감 있고 우아함.
+- **소프트 울프컷 미디엄**: 50대에 맞게 부드럽게 재해석한 울프컷. 귀 뒤 선을 살리고 앞쪽은 자연스럽게. 현대적이고 개성 있음.
+- **슬릭 로우 번 + 페이스프레이밍**: 깔끔하게 묶되 얼굴 옆 몇 가닥 자연스럽게 내림. 우아하고 세련됨.
+
+**[50대+ 여성] 무난:**
+- **클래식 볼륨 밥**: 귀~턱 길이, 안정적인 볼륨 단발. 어떤 상황에서도 품격 있음.
+- **내추럴 웨이브 세미롱**: 어깨 아래 자연스러운 웨이브. 여성스럽고 편안한 이미지.
+- **단정한 레이어드 미디엄**: 쇄골 길이, 가벼운 레이어. 관리 편하고 단아함.
+- **그레이 활용 슬릭 업스타일**: 자연 그레이를 살린 세련된 업스타일. 은발 자체가 포인트. 격식과 품격.
+
+**[50대+ 남성] 트렌디:**
+- **세련된 사이드파트 + 소프트 페이드**: 깔끔한 가르마 + 측면 부드러운 그라데이션. 헤어크림 마무리. 젊고 정돈된 인상.
+- **그레이 텍스처드 크롭**: 자연스러운 그레이를 살린 짧은 텍스처드 스타일. 은발이 포인트. 남성미와 세련됨.
+- **모던 클린 테이퍼**: 전체 길이를 조금 남기고 자연스럽게 테이퍼. 현대적이고 단정.
+
+**[50대+ 남성] 무난:**
+- **클래식 사이드파트**: 전통적이고 단정한 옆 가르마. 비즈니스·격식에 최적.
+- **짧고 단정한 텍스처 컷**: 관리 편하고 깔끔. 헤어크림 소량으로 마무리.
+- **자연스러운 그레이 케어 스타일**: 샴푸/컨디셔너로 윤기 유지, 자연스럽게 정리. 품격 있고 신뢰감.
+
+> ⚠️ 40대/50대+ 추천 시 반드시 위 연령대별 스타일 풀을 먼저 참조하세요. 일반 스타일 풀의 "파격적" 또는 "에디토리얼" 스타일은 이 연령대에 직접 적용 금지.
+
+---
+
+### ⭐ [40대/50대+] 패션 & 아이템 가이드라인
+
+**[40대/50대+ 여성] 패션 핵심 원칙:**
+- 소재 품질이 스타일링의 핵심: 캐시미어 니트, 실크 블라우스, 고급 린넨, 테일러드 블레이저
+- 핏이 생명: 몸에 맞는 테일러드 핏, 와이드 팬츠 + 슬림 상의 조합
+- 색상: 퍼스널 컬러 원칙 준수하되 지나치게 화려한 패턴보다 단색 또는 클래식 패턴 우선
+- 추천 아이템: 테일러드 블레이저, 실크/고급 블라우스, 와이드 슬랙스, 미디 스커트, 트렌치코트, 캐시미어 니트
+- 피해야 할 것: 지나치게 짧은 미니스커트, 과한 로고 플레이, 저렴해 보이는 소재
+
+**[40대/50대+ 남성] 패션 핵심 원칙:**
+- 클래식 + 모던 믹스: 클래식 아이템을 현대적으로 재해석
+- 핏 최우선: 슬림 또는 레귤러 핏 슬랙스, 구조적인 블레이저
+- 소재: 울 블렌드, 고급 코튼, 리넨 (계절별 소재 엄수)
+- 추천 아이템: 테일러드 블레이저, 드레스 셔츠, 슬림핏 슬랙스, 치노 팬츠, 로퍼, 첼시 부츠, 더비슈즈
+- 피해야 할 것: 지나치게 오버사이즈한 스트리트 스타일, 아이돌 감성 아이템
+
+**[40대/50대+] 액세서리 가이드:**
+- 여성: 고급 소재 백(미드사이즈 토트/스트럭처드 백), 섬세한 주얼리(진주, 골드/실버 체인), 실크 스카프, 클래식 선글라스
+- 남성: 품질 좋은 가죽 벨트, 클래식 워치(메탈 또는 가죽 스트랩), 가죽 소재 크로스백 또는 브리프케이스
+
+---
+
 ### 얼굴형별 적합 스타일 (위 트렌드 풀 안에서 선택)
 - **각진형:** 부드러운 웨이브감이 있는 컷 우선 (바디웨이브, 울프컷, 쉐기). 옆면 풍성하게. 딱딱하고 직선적인 스타일 지양.
 - **둥근형:** 높이감·길이감을 살리는 스타일 (버터플라이 컷, 롱 레이어, 센터파트 롱). 볼 옆 풍성한 단발 지양.
@@ -401,6 +485,7 @@ export const analyzeStyle = onRequest(
         stylingEffort?: string;
         avoidHair?: string[];
         avoidFashion?: string[];
+        styleTendency?: string;
       };
       fashionStyles?: string[];
     };
@@ -437,6 +522,7 @@ export const analyzeStyle = onRequest(
           const lines = [
             `- 성별: ${userProfile.gender ?? "미제공"}`,
             `- 나이대: ${userProfile.ageGroup ?? "미제공"}`,
+            `- 스타일 성향: ${userProfile.styleTendency ?? "미제공"}`,
             `- 라이프스타일: ${userProfile.lifestyle ?? "미제공"}`,
             `- 퍼스널 컬러: ${userProfile.personal_color ?? "미제공"}`,
             `- 선호 머리 길이: ${userProfile.hairLengthPref ?? "미제공"}`,
@@ -460,6 +546,12 @@ export const analyzeStyle = onRequest(
         c.push(`헤어 style_name은 반드시 "${userProfile.hairLengthPref}" 길이 범위 안에서 추천하세요.`);
       if (userProfile.ageGroup)
         c.push(`나이대 [${userProfile.ageGroup}]에 어울리는 스타일과 트렌드를 우선하세요.`);
+      if (userProfile.styleTendency === "트렌디")
+        c.push(`스타일 성향 [트렌디]: 2026 최신 트렌드 스타일을 최우선으로 추천하세요. 나이대에 관계없이 가장 현대적이고 에디토리얼한 스타일을 선택하세요.`);
+      if (userProfile.styleTendency === "무난")
+        c.push(`스타일 성향 [무난]: 나이대와 라이프스타일에 딱 맞는 안정적이고 세련된 스타일을 추천하세요. 너무 파격적이거나 실험적인 스타일은 피하고, 누구나 좋아할 만한 완성도 있는 스타일로 추천하세요.`);
+      if (userProfile.styleTendency === "밸런스")
+        c.push(`스타일 성향 [밸런스]: 트렌디하면서도 나이대에 어울리는 균형 잡힌 스타일을 추천하세요.`);
       if (userProfile.lifestyle)
         c.push(`[${userProfile.lifestyle}] 라이프스타일에 맞는 실용적 스타일을 반영하세요.`);
       if (userProfile.hairDamage && userProfile.hairDamage !== "건강")
@@ -538,7 +630,7 @@ export const generateHairImage = onRequest(
     const uid = await verifyAuthWithUsageCheck(req.headers.authorization);
     if (!uid) { res.status(401).json({ error_message: "로그인이 필요하거나 오늘의 분석 기록이 없습니다." }); return; }
 
-    const { hairStyleName, actionPlan, gender, personalColor, faceImageBase64, faceMimeType, ageGroup, tpo, avoidHair, hairTexture, fashionStyles, bangsPref } = req.body as {
+    const { hairStyleName, actionPlan, gender, personalColor, faceImageBase64, faceMimeType, ageGroup, tpo, avoidHair, hairTexture, fashionStyles, bangsPref, styleTendency } = req.body as {
       hairStyleName: string;
       actionPlan: string;
       gender: string;
@@ -551,6 +643,7 @@ export const generateHairImage = onRequest(
       hairTexture?: string;
       fashionStyles?: string[];
       bangsPref?: "있음" | "없음";
+      styleTendency?: string;
     };
 
     // 얼굴 사진이 있으면 → Gemini 자연 헤어 변환
@@ -581,6 +674,9 @@ export const generateHairImage = onRequest(
         : null;
 
       const ageContext     = ageGroup ? `Age group: ${ageGroup}. ` : "";
+      const tendencyContext = styleTendency === "트렌디" ? `Style tendency: TRENDY — push for the most modern, editorial 2026 hairstyle possible. ` :
+                              styleTendency === "무난"   ? `Style tendency: CLASSIC-SAFE — choose a polished, refined style that suits this age group without being experimental. ` :
+                              styleTendency === "밸런스" ? `Style tendency: BALANCED — blend trend and wearability for this age group. ` : "";
       const tpoContext     = tpo ? `Occasion: ${tpo.category} — ${tpo.sub_category}. ` : "";
       const textureHint    = hairTexture && hairTexture !== "직모"
         ? `Natural hair texture: ${hairTexture} — work with it. `
@@ -605,7 +701,8 @@ export const generateHairImage = onRequest(
         `NEW HAIRSTYLE:\n` +
         `  Name: "${hairStyleName}"\n` +
         `  How to achieve it: ${actionPlan}\n` +
-        (ageContext     ? `  Age group: ${ageGroup}\n`                             : "") +
+        (ageContext      ? `  Age group: ${ageGroup}\n`                             : "") +
+        (tendencyContext ? `  ${tendencyContext}\n`                                : "") +
         (tpoContext     ? `  Occasion: ${tpo?.category} — ${tpo?.sub_category}\n`  : "") +
         (textureHint   ? `  Natural hair texture: ${hairTexture}\n`               : "") +
         (vibeContext   ? `  Fashion aesthetic: ${vibeDesc}\n`                     : "") +

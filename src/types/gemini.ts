@@ -99,6 +99,7 @@ export interface AnalyzeParams {
     stylingEffort?: string;
     avoidHair?: string[];
     avoidFashion?: string[];
+    styleTendency?: string;
   };
   fashionStyles?: string[];  // 사용자 선호 패션 스타일 (e.g. ["미니멀", "아메카지"])
 }

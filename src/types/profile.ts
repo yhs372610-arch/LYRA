@@ -35,6 +35,9 @@ export type StylingEffort = "로우 메인터넌스" | "보통" | "하이 메인
 export const BANGS_PREF_OPTIONS = ["있음", "없음", "상관없음"] as const;
 export type BangsPref = typeof BANGS_PREF_OPTIONS[number];
 
+export const STYLE_TENDENCY_OPTIONS = ["트렌디", "무난", "밸런스"] as const;
+export type StyleTendency = typeof STYLE_TENDENCY_OPTIONS[number];
+
 export const AVOID_HAIR_OPTIONS = ["펌 불가", "염색 불가"] as const;
 export const AVOID_FASHION_OPTIONS = [
   "치마·원피스 불가", "하이힐 불가", "민소매 불가", "반바지 불가",
@@ -45,6 +48,7 @@ export interface UserProfileData {
   lifestyle?: Lifestyle;
   hairLengthPref?: string;
   bangsPref?: BangsPref;
+  styleTendency?: StyleTendency;
   hairTexture?: HairTexture;
   hairDamage?: HairDamage;
   stylingEffort?: StylingEffort;

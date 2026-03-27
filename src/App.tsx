@@ -30,6 +30,7 @@ import {
   AGE_GROUPS, LIFESTYLES, HAIR_LENGTH_MAP,
   HAIR_TEXTURES, HAIR_DAMAGES, STYLING_EFFORTS, BANGS_PREF_OPTIONS,
   type BangsPref,
+  STYLE_TENDENCY_OPTIONS, type StyleTendency,
   AVOID_HAIR_OPTIONS, AVOID_FASHION_OPTIONS,
   type AgeGroup, type Lifestyle, type HairTexture, type HairDamage, type StylingEffort,
 } from "./types/profile";
@@ -584,6 +585,7 @@ function ProfileModal({
   const [lifestyle, setLifestyle] = useState<Lifestyle | undefined>(initial?.lifestyle);
   const [hairLengthPref, setHairLengthPref] = useState<string | undefined>(initial?.hairLengthPref);
   const [bangsPref, setBangsPref] = useState<BangsPref | undefined>(initial?.bangsPref);
+  const [styleTendency, setStyleTendency] = useState<StyleTendency | undefined>(initial?.styleTendency);
   const [hairTexture, setHairTexture] = useState<HairTexture | undefined>(initial?.hairTexture);
   const [hairDamage, setHairDamage] = useState<HairDamage | undefined>(initial?.hairDamage);
   const [stylingEffort, setStylingEffort] = useState<StylingEffort | undefined>(initial?.stylingEffort);
@@ -695,6 +697,25 @@ function ProfileModal({
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-gray-600">스타일 성향 <span className="font-normal text-gray-400">(추천 방향)</span></p>
+              <div className="flex gap-2">
+                {STYLE_TENDENCY_OPTIONS.map((opt) => (
+                  <button key={opt} onClick={() => setStyleTendency(styleTendency === opt ? undefined : opt)}
+                    className={`flex-1 py-2 rounded-xl text-xs font-semibold border-2 transition-all
+                      ${styleTendency === opt ? "bg-violet-500 border-violet-500 text-white" : "bg-white border-gray-200 text-gray-600 hover:border-violet-300"}`}>
+                    {opt === "트렌디" ? "🔥 트렌디" : opt === "무난" ? "😊 무난" : "⚖️ 밸런스"}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[10px] text-gray-400 mt-0.5">
+                {styleTendency === "트렌디" ? "2026 최신 트렌드 스타일 위주로 추천합니다" :
+                 styleTendency === "무난" ? "나이대에 잘 어울리는 안정적인 스타일로 추천합니다" :
+                 styleTendency === "밸런스" ? "트렌디함과 무난함을 균형있게 추천합니다" :
+                 "미선택 시 나이대·TPO 기준으로 자동 판단합니다"}
+              </p>
             </div>
           </div>
 
@@ -809,7 +830,7 @@ function ProfileModal({
         <div className="px-5 py-4 border-t border-gray-100">
           <button
             onClick={() => onSave({
-              ageGroup, lifestyle, hairLengthPref, bangsPref, hairTexture, hairDamage, stylingEffort,
+              ageGroup, lifestyle, styleTendency, hairLengthPref, bangsPref, hairTexture, hairDamage, stylingEffort,
               avoidHair: avoidHair.length > 0 ? avoidHair : undefined,
               avoidFashion: avoidFashion.length > 0 ? avoidFashion : undefined,
               personal_color: personalColor || undefined,
@@ -1329,6 +1350,7 @@ export default function App() {
     hairTexture?: string,
     fashionStyles?: string[],
     bangsPref?: string,
+    styleTendency?: string,
   ) {
     const { hair, items, imagen_prompt } = response.recommendations;
 
@@ -1348,6 +1370,7 @@ export default function App() {
       hairTexture,
       fashionStyles,
       bangsPref,
+      styleTendency,
     )
       .then(async ({ imageDataUrl, synthesized }) => {
         if (!imageDataUrl) return null;
@@ -1628,6 +1651,7 @@ export default function App() {
           ...(savedProfile?.stylingEffort && { stylingEffort:  savedProfile.stylingEffort }),
           ...(savedProfile?.avoidHair?.length  && { avoidHair:    savedProfile.avoidHair }),
           ...(savedProfile?.avoidFashion?.length && { avoidFashion: savedProfile.avoidFashion }),
+          ...(savedProfile?.styleTendency && { styleTendency: savedProfile.styleTendency }),
         },
         fashionStyles,
       };
@@ -1688,6 +1712,7 @@ export default function App() {
         savedProfile?.hairTexture,
         fashionStyles,
         savedProfile?.bangsPref,
+        savedProfile?.styleTendency,
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : "알 수 없는 오류가 발생했습니다.";
