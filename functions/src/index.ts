@@ -418,7 +418,7 @@ action_plan에는 스타일링 제품·도구·순서를 구체적으로 명시�
 }
 `.trim();
 
-const GEMINI_IMAGE_API = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image-preview:generateContent";
+const GEMINI_IMAGE_API = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent";
 
 // ============================================================
 // 공통 이미지 생성 헬퍼
