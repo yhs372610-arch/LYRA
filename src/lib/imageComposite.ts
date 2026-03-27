@@ -52,11 +52,16 @@ export function restoreOriginalFace(
           // destination-out: 얼굴 핵심 영역(눈·코·입·턱)만 Gemini 레이어에서 제거
           // → 그 자리에 아래에 깔린 원본 얼굴이 그대로 보임
           //
-          // 핵심 원칙: 앞머리(H×0.20~0.28) 영역은 타원 밖에 있어야 Gemini의 새 앞머리가 보임
-          //   - cy=0.48H(눈·코 중심), ry=0.20H → 타원 상단 H×0.28(눈썹 상단, 앞머리 하단)
-          //   - 앞머리(H×0.20~0.28)는 타원 밖 → Gemini 헤어 그대로 표시 ✓
-          //   - 눈썹~턱(H×0.28~0.68)은 타원 안 → 원본 얼굴 복원 ✓
-          //   - rx=0.17W → 사이드 헤어(x<0.33W or x>0.67W)는 타원 밖 → Gemini 헤어 표시 ✓
+          // 타원 설계 기준 (셀카 비율):
+          //   cy=0.48H(눈·코 중심), ry=0.20H → 타원 상단 H×0.28 (앞머리 하단, 눈썹 바로 위)
+          //   앞머리(H×0.20~0.28): 타원 밖 → Gemini 새 헤어 노출 ✓
+          //   눈썹~턱(H×0.28~0.68): 타원 안 → 원본 얼굴 복원 ✓
+          //   rx=0.17W: 사이드 헤어(x<0.33W or x>0.67W) 노출 ✓
+          //
+          // 그라디언트 설계 (수학적 근거):
+          //   눈/눈썹 영역 = 타원 경계에서 약 colorStop≈0.80 지점
+          //   → colorStop 0.80에서 93% 이상 제거가 되어야 원본 눈 보호 가능
+          //   → colorStop 0.93~1.0 구간에서 급격히 0%로 떨어져 앞머리 헤어 노출 보장
           const cx = W * 0.50;
           const cy = H * 0.48;  // 눈/코 레벨
           const rx = W * 0.17;  // 내부 얼굴 너비만 (사이드 헤어 제외)
@@ -68,12 +73,14 @@ export function restoreOriginalFace(
           gc.translate(cx, cy);
           gc.scale(rx / maxR, ry / maxR);
 
-          // 그라디언트: 얼굴 중심은 완전 제거(알파=0), 가장자리는 부드럽게 페이드
+          // 핵심: colorStop 0~0.80 구간은 93%+ 제거 유지 (눈·눈썹 완전 보호)
+          //       colorStop 0.80~1.00 구간만 0%로 급격히 낙하 (앞머리·사이드 헤어 노출)
           const cutGrad = gc.createRadialGradient(0, 0, maxR * 0.50, 0, 0, maxR);
-          cutGrad.addColorStop(0,    "rgba(0,0,0,1)");    // 완전 제거 (원본 얼굴 노출)
-          cutGrad.addColorStop(0.60, "rgba(0,0,0,0.95)"); // 눈 영역까지 거의 완전 제거
-          cutGrad.addColorStop(0.85, "rgba(0,0,0,0.4)");  // 페이드 아웃
-          cutGrad.addColorStop(1,    "rgba(0,0,0,0)");    // Gemini 헤어 완전 유지
+          cutGrad.addColorStop(0,    "rgba(0,0,0,1)");    // 완전 제거
+          cutGrad.addColorStop(0.50, "rgba(0,0,0,0.99)"); // 99% — 코·입 영역
+          cutGrad.addColorStop(0.80, "rgba(0,0,0,0.93)"); // 93% — 눈·눈썹 영역 (핵심)
+          cutGrad.addColorStop(0.93, "rgba(0,0,0,0.25)"); // 25% — 경계 직전 급강하
+          cutGrad.addColorStop(1.0,  "rgba(0,0,0,0)");    // 0%  — 앞머리·사이드 헤어 완전 노출
 
           gc.beginPath();
           gc.arc(0, 0, maxR, 0, Math.PI * 2);
