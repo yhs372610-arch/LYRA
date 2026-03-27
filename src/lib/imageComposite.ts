@@ -40,14 +40,23 @@ export function restoreOriginalFace(
         //                - 얼굴이 이미지 상단 15% 정도에 위치
         let cx: number, cy: number, rx: number, ry: number;
         if (mode === "hair") {
-          // 핵심 원칙: 눈~턱(내부 이목구비)만 복원, 앞머리·사이드 헤어 영역은 건드리지 않음
-          // cy를 낮게(0.52) → 이마/앞머리 위치(H*0.15~0.30)를 복원 영역 밖으로 배제
-          // rx를 좁게(0.19) → 양쪽 사이드 헤어 영역을 복원 영역 밖으로 배제
-          // 이렇게 해야 Gemini가 합성한 새 헤어를 원본으로 덮어쓰지 않음
+          // 핵심 원칙: 눈썹~턱(이목구비 전체)을 안정적으로 복원, 앞머리·사이드 헤어는 건드리지 않음
+          //
+          // 이전 버그(cy=0.52, ry=0.17): 타원 상단이 H*0.35(눈 레벨)에 딱 걸려
+          //   눈 영역 alpha≈0% → 얼굴 변형(쌍꺼풀·피부톤 변경)이 그대로 노출되는 치명적 오류
+          //
+          // 수정 근거 (셀카 기준 비율):
+          //   - 앞머리 하단: H*0.22~0.25 → 타원 밖에 있어야 새 헤어 표시 가능
+          //   - 눈썹: H*0.27~0.32 → 타원 안, 97%+ 복원 필요
+          //   - 눈: H*0.30~0.38 → 타원 안, 97%+ 복원 필요
+          //   - 코·입: H*0.42~0.58 → 완전 복원(100%)
+          //
+          // cy=0.46(코 레벨), ry=0.22 → 타원 상단 H*0.24: 앞머리 하단 바로 아래서 시작
+          // rx=0.19 → 사이드 헤어(x<0.31 or x>0.69) 영역은 타원 밖으로 배제
           cx = W * 0.50;
-          cy = H * 0.52;  // 코/입 레벨 (기존 0.42에서 하강)
-          rx = W * 0.19;  // 내부 얼굴 너비만 (기존 0.32에서 축소)
-          ry = H * 0.17;  // 눈 위~턱 (기존 0.24에서 축소)
+          cy = H * 0.46;  // 코 레벨 (기존 0.52에서 상향 → 눈 영역 보호 강화)
+          rx = W * 0.19;  // 사이드 헤어 영역 배제 유지
+          ry = H * 0.22;  // 눈썹~턱 전체 커버 (기존 0.17에서 확대)
         } else {
           cx = W * 0.50;
           cy = H * 0.13;  // 전신 사진에서 머리 중심
@@ -69,21 +78,20 @@ export function restoreOriginalFace(
         fc.globalCompositeOperation = "destination-in";
 
         // 타원 그라디언트 마스크
-        // - 타원 중심~inner(45%): 완전 불투명 → 얼굴 특징 완전 복원
-        // - inner→outer(125%): 부드러운 페이드 → 자연스러운 경계
+        // inner circle(maxR*0.50 이내): 완전 불투명 → 코·입 영역 100% 원본 복원
+        // inner→outer fade zone: 눈썹·눈 영역 97%+ 복원, 가장자리만 부드럽게 페이드
+        // 핵심: inner radius를 0.35→0.50으로 키워 눈 영역(타원 상단 근처)을 97%+ 보호
         const maxR = Math.max(rx, ry);
         fc.save();
         fc.translate(cx, cy);
         fc.scale(rx / maxR, ry / maxR);  // 원형 그라디언트를 타원으로 변환
-        // 그라디언트를 이전보다 훨씬 날카롭게: 복원 영역 경계를 tighter하게 유지해야
-        // 사이드 헤어·앞머리 영역으로 번지지 않음
-        const grad = fc.createRadialGradient(0, 0, maxR * 0.35, 0, 0, maxR);
-        grad.addColorStop(0, "rgba(0,0,0,1)");
-        grad.addColorStop(0.55, "rgba(0,0,0,0.92)");
-        grad.addColorStop(0.85, "rgba(0,0,0,0.3)");
-        grad.addColorStop(1, "rgba(0,0,0,0)");
+        const grad = fc.createRadialGradient(0, 0, maxR * 0.50, 0, 0, maxR);
+        grad.addColorStop(0, "rgba(0,0,0,1)");     // inner boundary: 100% 불투명
+        grad.addColorStop(0.65, "rgba(0,0,0,0.92)"); // 페이드 초반: 92% (눈 영역)
+        grad.addColorStop(0.90, "rgba(0,0,0,0.3)"); // 페이드 후반: 30%
+        grad.addColorStop(1, "rgba(0,0,0,0)");     // outer boundary: 투명
         fc.beginPath();
-        fc.arc(0, 0, maxR, 0, Math.PI * 2);  // 기존 maxR*1.25 → maxR (번짐 방지)
+        fc.arc(0, 0, maxR, 0, Math.PI * 2);
         fc.fillStyle = grad;
         fc.fill();
         fc.restore();

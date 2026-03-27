@@ -564,6 +564,15 @@ export const generateHairImage = onRequest(
       const constraintLine = constraintParts.length > 0 ? constraintParts.join(" ") + " " : "";
 
       const editInstruction =
+        `⚠️ STRICT PRESERVATION RULE (read this first, apply throughout):\n` +
+        `The following must be PIXEL-IDENTICAL to the input image:\n` +
+        `  • Background: every pixel of the background scene — do NOT redraw, relight, or reimagine it\n` +
+        `  • Camera angle and composition — identical\n` +
+        `  • Lighting direction, color temperature, and intensity — identical\n` +
+        `  • Clothing and accessories — identical\n` +
+        `  • Face features: eyes (eyelid shape, double-lid status), nose, mouth, jaw, skin tone — pixel-accurate\n` +
+        `  • Skin: no retouching, no smoothing, no brightening, no beauty filter\n` +
+        `If ANY of the above changes, the result is invalid.\n\n` +
         `[KOREAN SALON HAIRSTYLE TRANSFORMATION — Before & After]\n\n` +
         `STEP 1 — OBSERVE the current photo carefully:\n` +
         `  • What is the current hair LENGTH? (very short / short / medium / long / very long)\n` +
@@ -605,7 +614,7 @@ export const generateHairImage = onRequest(
               { inlineData: { mimeType: faceMimeType, data: faceImageBase64 } },
               { text: editInstruction },
             ]}],
-            generationConfig: { responseModalities: ["IMAGE", "TEXT"], temperature: 1.0 },
+            generationConfig: { responseModalities: ["IMAGE", "TEXT"], temperature: 0.9 },
           }),
         }
       );
