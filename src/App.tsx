@@ -1642,7 +1642,7 @@ export default function App() {
         scenario: { category: scenario.category, sub_category: scenario.sub_category },
         userProfile: {
           gender,
-          personal_color: correctedPersonalColor ?? undefined,
+          personal_color: correctedPersonalColor ?? savedProfile?.personal_color ?? undefined,
           ...(savedProfile?.ageGroup      && { ageGroup:       savedProfile.ageGroup }),
           ...(savedProfile?.lifestyle     && { lifestyle:      savedProfile.lifestyle }),
           ...(savedProfile?.hairLengthPref && { hairLengthPref: savedProfile.hairLengthPref }),
