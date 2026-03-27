@@ -649,7 +649,7 @@ export const generateHairImage = onRequest(
         // 입력 이미지 너비의 약 2배가 됨. 이를 감지해 폴백으로 전환.
         const inputWidth  = getImageWidth(faceImageBase64);
         const outputWidth = getImageWidth(editPart.inlineData.data);
-        if (inputWidth && outputWidth && outputWidth > inputWidth * 1.5) {
+        if (inputWidth && outputWidth && outputWidth > inputWidth * 1.85) {
           console.warn(`[generateHairImage] split image 감지 (입력 ${inputWidth}px, 출력 ${outputWidth}px) — 텍스트→이미지 폴백`);
           // fall through to text→image fallback
         } else {

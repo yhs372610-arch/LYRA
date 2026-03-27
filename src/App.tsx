@@ -1335,20 +1335,7 @@ export default function App() {
       .then(async ({ imageDataUrl, synthesized }) => {
         if (!imageDataUrl) return null;
         setHairImageSynthesized(synthesized);
-        // 얼굴 사진 기반 합성 성공 시 Canvas로 얼굴 이목구비 복원
-        if (synthesized && faceImageBase64 && faceMimeType) {
-          try {
-            const restored = await restoreOriginalFace(
-              `data:${faceMimeType};base64,${faceImageBase64}`,
-              imageDataUrl,
-              "hair",
-            );
-            setHairImageUrl(restored);
-            return restored;
-          } catch {
-            // Canvas 복원 실패 시 Gemini 결과 그대로 사용
-          }
-        }
+        // Gemini 결과를 그대로 표시 (Canvas 합성 제거 — 구조적 신뢰성 문제로 비활성화)
         setHairImageUrl(imageDataUrl);
         return imageDataUrl;
       })
