@@ -99,6 +99,32 @@ function validateImageSize(base64: string): boolean {
   return Math.ceil(base64.length * 0.75) <= MAX_IMAGE_BYTES;
 }
 
+// JPEG/PNG base64에서 이미지 너비 파싱 (split-image 감지용)
+function getImageWidth(base64: string): number | null {
+  try {
+    // base64 앞부분 100KB만 디코딩 (헤더 파싱에 충분)
+    const buf = Buffer.from(base64.slice(0, Math.min(base64.length, 140000)), "base64");
+    // PNG: 시그니처 \x89PNG at 0, width at bytes 16-19 (big-endian uint32)
+    if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47 && buf.length >= 24) {
+      return buf.readUInt32BE(16);
+    }
+    // JPEG: 시그니처 FFD8, SOF 마커(FFC0~FFC3) 스캔 → width at offset +7~+8
+    if (buf[0] === 0xFF && buf[1] === 0xD8) {
+      let i = 2;
+      while (i < buf.length - 9) {
+        if (buf[i] !== 0xFF) break;
+        const marker = buf[i + 1];
+        if (marker >= 0xC0 && marker <= 0xC3) {
+          return (buf[i + 7] << 8) | buf[i + 8];
+        }
+        const segLen = (buf[i + 2] << 8) | buf[i + 3];
+        i += 2 + segLen;
+      }
+    }
+    return null;
+  } catch { return null; }
+}
+
 // mimeType 화이트리스트 검증
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 function validateMimeType(mimeType: string): boolean {
@@ -563,46 +589,40 @@ export const generateHairImage = onRequest(
       if (noBangs) constraintParts.push("Do NOT add bangs — keep forehead clear.");
       const constraintLine = constraintParts.length > 0 ? constraintParts.join(" ") + " " : "";
 
+      // ── instruction 설계 원칙 ──────────────────────────────────────────────
+      // "Before & After", "STEP 1 OBSERVE", "STEP 2 TRANSFORM" 등의 언어는
+      // Gemini가 좌우 분할(split) 비교 이미지를 생성하는 치명적 오류를 유발함.
+      // 이 instruction은 "단일 사진 편집" 패턴만 사용하고, 분할 이미지 생성을
+      // 명시적으로 금지한다.
+      // ─────────────────────────────────────────────────────────────────────
       const editInstruction =
-        `⚠️ STRICT PRESERVATION RULE (read this first, apply throughout):\n` +
-        `The following must be PIXEL-IDENTICAL to the input image:\n` +
-        `  • Background: every pixel of the background scene — do NOT redraw, relight, or reimagine it\n` +
-        `  • Camera angle and composition — identical\n` +
-        `  • Lighting direction, color temperature, and intensity — identical\n` +
-        `  • Clothing and accessories — identical\n` +
-        `  • Face features: eyes (eyelid shape, double-lid status), nose, mouth, jaw, skin tone — pixel-accurate\n` +
-        `  • Skin: no retouching, no smoothing, no brightening, no beauty filter\n` +
-        `If ANY of the above changes, the result is invalid.\n\n` +
-        `[KOREAN SALON HAIRSTYLE TRANSFORMATION — Before & After]\n\n` +
-        `STEP 1 — OBSERVE the current photo carefully:\n` +
-        `  • What is the current hair LENGTH? (very short / short / medium / long / very long)\n` +
-        `  • What is the current hair TEXTURE? (straight / wavy / curly / perm)\n` +
-        `  • Does the current style have BANGS? (yes / no)\n` +
-        `  • What is the current VOLUME? (flat / moderate / voluminous)\n\n` +
-        `STEP 2 — Now apply a completely NEW hairstyle that contrasts strongly with what you observed:\n` +
-        `  Target style: "${hairStyleName}"\n` +
-        `  Stylist's action: ${actionPlan}\n` +
-        (ageContext     ? `  Client age group: ${ageGroup}\n`                      : "") +
+        `You are editing a single photograph. Output ONE edited photo — not a collage, not a split view, not a before/after comparison.\n\n` +
+        `EDIT TASK: In this photo, replace the hairstyle with the following new style.\n\n` +
+        `NEW HAIRSTYLE:\n` +
+        `  Name: "${hairStyleName}"\n` +
+        `  How to achieve it: ${actionPlan}\n` +
+        (ageContext     ? `  Age group: ${ageGroup}\n`                             : "") +
         (tpoContext     ? `  Occasion: ${tpo?.category} — ${tpo?.sub_category}\n`  : "") +
-        (textureHint   ? `  Natural texture to work with: ${hairTexture}\n`        : "") +
-        (vibeContext   ? `  Fashion aesthetic: ${vibeDesc}\n`                      : "") +
-        (constraintLine ? `  Hard constraints: ${constraintLine}\n`                : "") +
+        (textureHint   ? `  Natural hair texture: ${hairTexture}\n`               : "") +
+        (vibeContext   ? `  Fashion aesthetic: ${vibeDesc}\n`                     : "") +
+        (constraintLine ? `  Constraints: ${constraintLine}\n`                    : "") +
         `  Personal color: ${personalColor}\n` +
-        `  Trend reference: 2026 Korean salon editorial (DAZED Korea · Vogue Korea)\n\n` +
-        `TRANSFORMATION RULES:\n` +
-        `• Completely replace the entire hairstyle — cut, length, shape, volume, texture, and finish all must reflect the target\n` +
-        `• The change must be immediately and unmistakably visible when compared side by side with the original\n` +
-        `• If current hair is LONG → the new style must be noticeably SHORTER (actually cut it)\n` +
-        `• If current hair is STRAIGHT → actually add the target wave/curl/texture\n` +
-        `• If current has BANGS but target does not → remove bangs, reveal the forehead\n` +
-        `• If current has NO BANGS but target does → add bangs as described\n` +
-        `• A salon before/after where the hair looks nearly the same is a failed shot — make the difference real\n\n` +
-        `PROTECTED ZONE (pixel-accurate, zero alteration):\n` +
-        `• Eyes: eyelid fold, pupil size, lash style — do NOT add double eyelids or alter eye shape\n` +
-        `• Nose, mouth, jaw, cheekbones, eyebrows — no modification whatsoever\n` +
-        `• Skin: no brightening, no smoothing, no beauty filter, no face slimming\n` +
-        `• Camera angle, background, lighting, clothing, body position — completely unchanged\n\n` +
-        `OUTPUT: Photorealistic image. Same composition and lighting as the input. The hairstyle is dramatically, obviously new.`;
+        `  Style reference: 2026 Korean salon, photorealistic\n\n` +
+        `WHAT TO CHANGE:\n` +
+        `• Replace the current hair with the new style above — cut, length, shape, volume, texture, and finish\n` +
+        `• If the current hair is long and the target is shorter, actually cut it short\n` +
+        `• If the current hair is straight and the target adds waves, add visible waves\n` +
+        `• If the current hair has bangs and the target does not, remove the bangs\n` +
+        `• If the current hair has no bangs and the target does, add bangs\n` +
+        `• The new style must be clearly different from the current hair\n\n` +
+        `WHAT NOT TO CHANGE:\n` +
+        `• Background — every background pixel must remain exactly as in the original\n` +
+        `• Camera angle and composition — do not alter\n` +
+        `• Lighting — unchanged\n` +
+        `• Face: eyes (including eyelid shape), nose, mouth, jaw, skin tone — pixel-accurate\n` +
+        `• Skin texture — no retouching or beauty filter\n` +
+        `• Clothing and accessories — unchanged\n\n` +
+        `OUTPUT: A single photorealistic image. The same photo as input, with only the hairstyle changed.`;
 
       const editRes = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${geminiApiKey.value()}`,
@@ -624,11 +644,21 @@ export const generateHairImage = onRequest(
       };
       const editPart = editData.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
       if (editRes.ok && !editData.error && editPart?.inlineData) {
-        console.log("[generateHairImage] Gemini 헤어 변환 성공");
-        res.json({ imageDataUrl: `data:${editPart.inlineData.mimeType};base64,${editPart.inlineData.data}`, synthesized: true });
-        return;
+        // ── split-image 감지 ─────────────────────────────────────────────
+        // Gemini가 좌우 분할 비교 이미지를 생성했을 경우, 출력 이미지 너비가
+        // 입력 이미지 너비의 약 2배가 됨. 이를 감지해 폴백으로 전환.
+        const inputWidth  = getImageWidth(faceImageBase64);
+        const outputWidth = getImageWidth(editPart.inlineData.data);
+        if (inputWidth && outputWidth && outputWidth > inputWidth * 1.5) {
+          console.warn(`[generateHairImage] split image 감지 (입력 ${inputWidth}px, 출력 ${outputWidth}px) — 텍스트→이미지 폴백`);
+          // fall through to text→image fallback
+        } else {
+          console.log("[generateHairImage] Gemini 헤어 변환 성공");
+          res.json({ imageDataUrl: `data:${editPart.inlineData.mimeType};base64,${editPart.inlineData.data}`, synthesized: true });
+          return;
+        }
       }
-      console.warn("[generateHairImage] Gemini 편집 실패, 참고 이미지로 폴백:", editData.error?.message);
+      console.warn("[generateHairImage] Gemini 편집 실패 또는 split image, 참고 이미지로 폴백:", editData.error?.message);
     }
 
     // 얼굴 사진 없거나 합성 실패 시 → 텍스트→이미지 참고 이미지 생성
