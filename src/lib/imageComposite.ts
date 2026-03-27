@@ -149,9 +149,8 @@ export function restoreOriginalFace(
     editImg.onload = onLoad;
     origImg.onerror = () => resolve(editedDataUrl);
     editImg.onerror = () => resolve(editedDataUrl);
+    // data URL은 CORS 불필요 — crossOrigin 절대 설정 금지 (src 이후 설정 시 CORS 실패로 drawImage가 흑색 픽셀 렌더링)
     origImg.src = origDataUrl;
-    origImg.crossOrigin = "anonymous";
     editImg.src = editedDataUrl;
-    editImg.crossOrigin = "anonymous";
   });
 }
