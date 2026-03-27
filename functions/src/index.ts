@@ -538,7 +538,7 @@ export const generateHairImage = onRequest(
     const uid = await verifyAuthWithUsageCheck(req.headers.authorization);
     if (!uid) { res.status(401).json({ error_message: "로그인이 필요하거나 오늘의 분석 기록이 없습니다." }); return; }
 
-    const { hairStyleName, actionPlan, gender, personalColor, faceImageBase64, faceMimeType, ageGroup, tpo, avoidHair, hairTexture, fashionStyles } = req.body as {
+    const { hairStyleName, actionPlan, gender, personalColor, faceImageBase64, faceMimeType, ageGroup, tpo, avoidHair, hairTexture, fashionStyles, bangsPref } = req.body as {
       hairStyleName: string;
       actionPlan: string;
       gender: string;
@@ -550,6 +550,7 @@ export const generateHairImage = onRequest(
       avoidHair?: string[];
       hairTexture?: string;
       fashionStyles?: string[];
+      bangsPref?: "있음" | "없음";
     };
 
     // 얼굴 사진이 있으면 → Gemini 자연 헤어 변환
@@ -561,7 +562,9 @@ export const generateHairImage = onRequest(
 
       const noDye   = avoidHair?.includes("염색 불가");
       const noPerm  = avoidHair?.includes("펌 불가");
-      const noBangs = avoidHair?.includes("앞머리 싫음");
+      // bangsPref가 명시된 경우 우선 적용, 없으면 avoidHair 기반 처리
+      const noBangs = bangsPref === "없음" || avoidHair?.includes("앞머리 싫음");
+      const wantBangs = bangsPref === "있음";
 
       const styleVibeMap: Record<string, string> = {
         "스트릿": "street-fashion editorial",
@@ -584,9 +587,10 @@ export const generateHairImage = onRequest(
         : hairTexture === "직모" ? `Natural hair texture: straight. ` : "";
       const vibeContext    = vibeDesc ? `Style aesthetic: [${vibeDesc}]. ` : "";
       const constraintParts: string[] = [];
-      if (noDye)   constraintParts.push("Do NOT change hair color — keep exact natural color.");
-      if (noPerm)  constraintParts.push("Do NOT add waves or curls — keep straight.");
-      if (noBangs) constraintParts.push("Do NOT add bangs — keep forehead clear.");
+      if (noDye)    constraintParts.push("Do NOT change hair color — keep exact natural color.");
+      if (noPerm)   constraintParts.push("Do NOT add waves or curls — keep straight.");
+      if (noBangs)  constraintParts.push("REQUIRED: Remove all bangs — forehead must be fully clear. If the current hair has bangs, eliminate them completely.");
+      if (wantBangs) constraintParts.push("REQUIRED: The new style MUST include bangs (앞머리). If the current hair has no bangs, add them. Bangs are mandatory for this result.");
       const constraintLine = constraintParts.length > 0 ? constraintParts.join(" ") + " " : "";
 
       // ── instruction 설계 원칙 ──────────────────────────────────────────────

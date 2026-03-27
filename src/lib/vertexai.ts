@@ -12,6 +12,7 @@ export async function generateHairStyleImage(
   avoidHair?: string[],
   hairTexture?: string,
   fashionStyles?: string[],
+  bangsPref?: string,
 ): Promise<{ imageDataUrl: string | null; synthesized: boolean }> {
   const res = await post<{ imageDataUrl: string | null; synthesized: boolean }>("generateHairImage", {
     hairStyleName, actionPlan, gender, personalColor,
@@ -21,6 +22,7 @@ export async function generateHairStyleImage(
     ...(avoidHair?.length ? { avoidHair } : {}),
     ...(hairTexture ? { hairTexture } : {}),
     ...(fashionStyles?.length ? { fashionStyles } : {}),
+    ...(bangsPref && bangsPref !== "상관없음" ? { bangsPref } : {}),
   });
   return res;
 }

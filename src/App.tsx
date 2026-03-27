@@ -28,7 +28,8 @@ import { loadProfile, saveProfile } from "./lib/profile";
 import type { UserProfileData } from "./types/profile";
 import {
   AGE_GROUPS, LIFESTYLES, HAIR_LENGTH_MAP,
-  HAIR_TEXTURES, HAIR_DAMAGES, STYLING_EFFORTS,
+  HAIR_TEXTURES, HAIR_DAMAGES, STYLING_EFFORTS, BANGS_PREF_OPTIONS,
+  type BangsPref,
   AVOID_HAIR_OPTIONS, AVOID_FASHION_OPTIONS,
   type AgeGroup, type Lifestyle, type HairTexture, type HairDamage, type StylingEffort,
 } from "./types/profile";
@@ -582,6 +583,7 @@ function ProfileModal({
   const [ageGroup, setAgeGroup] = useState<AgeGroup | undefined>(initial?.ageGroup);
   const [lifestyle, setLifestyle] = useState<Lifestyle | undefined>(initial?.lifestyle);
   const [hairLengthPref, setHairLengthPref] = useState<string | undefined>(initial?.hairLengthPref);
+  const [bangsPref, setBangsPref] = useState<BangsPref | undefined>(initial?.bangsPref);
   const [hairTexture, setHairTexture] = useState<HairTexture | undefined>(initial?.hairTexture);
   const [hairDamage, setHairDamage] = useState<HairDamage | undefined>(initial?.hairDamage);
   const [stylingEffort, setStylingEffort] = useState<StylingEffort | undefined>(initial?.stylingEffort);
@@ -716,6 +718,19 @@ function ProfileModal({
             </div>
 
             <div className="space-y-1.5">
+              <p className="text-xs font-medium text-gray-600">앞머리 선호</p>
+              <div className="flex gap-2">
+                {BANGS_PREF_OPTIONS.map((opt) => (
+                  <button key={opt} onClick={() => setBangsPref(bangsPref === opt ? undefined : opt)}
+                    className={`flex-1 py-2 rounded-xl text-xs font-semibold border-2 transition-all
+                      ${bangsPref === opt ? "bg-amber-500 border-amber-500 text-white" : "bg-white border-gray-200 text-gray-600 hover:border-amber-300"}`}>
+                    {opt === "있음" ? "앞머리 있음" : opt === "없음" ? "앞머리 없음" : "상관없음"}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
               <p className="text-xs font-medium text-gray-600">현재 모질</p>
               <div className="flex gap-2">
                 {HAIR_TEXTURES.map((t) => (
@@ -794,7 +809,7 @@ function ProfileModal({
         <div className="px-5 py-4 border-t border-gray-100">
           <button
             onClick={() => onSave({
-              ageGroup, lifestyle, hairLengthPref, hairTexture, hairDamage, stylingEffort,
+              ageGroup, lifestyle, hairLengthPref, bangsPref, hairTexture, hairDamage, stylingEffort,
               avoidHair: avoidHair.length > 0 ? avoidHair : undefined,
               avoidFashion: avoidFashion.length > 0 ? avoidFashion : undefined,
               personal_color: personalColor || undefined,
@@ -1313,6 +1328,7 @@ export default function App() {
     avoidHair?: string[],
     hairTexture?: string,
     fashionStyles?: string[],
+    bangsPref?: string,
   ) {
     const { hair, items, imagen_prompt } = response.recommendations;
 
@@ -1331,6 +1347,7 @@ export default function App() {
       avoidHair,
       hairTexture,
       fashionStyles,
+      bangsPref,
     )
       .then(async ({ imageDataUrl, synthesized }) => {
         if (!imageDataUrl) return null;
@@ -1670,6 +1687,7 @@ export default function App() {
         savedProfile?.avoidHair,
         savedProfile?.hairTexture,
         fashionStyles,
+        savedProfile?.bangsPref,
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : "알 수 없는 오류가 발생했습니다.";
