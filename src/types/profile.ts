@@ -15,7 +15,7 @@ export type Lifestyle = typeof LIFESTYLES[number];
 // 성별에 따라 다른 머리 길이 옵션
 export const HAIR_LENGTH_MAP: Record<"남성" | "여성" | "default", readonly string[]> = {
   여성:    ["숏컷", "단발 (턱~어깨)", "미디엄 (어깨~쇄골)", "롱", "상관없음"],
-  남성:    ["투블록형 (짧은)", "미디엄", "상관없음"],
+  남성:    ["숏컷", "미디엄", "상관없음"],
   default: ["숏컷", "단발 (턱~어깨)", "미디엄 (어깨~쇄골)", "롱", "상관없음"],
 };
 
