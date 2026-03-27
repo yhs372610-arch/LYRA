@@ -149,6 +149,12 @@ const LYRA_SYSTEM_PROMPT = `
 ### ⚠️ 트렌드 원칙 (최우선 적용)
 추천 헤어는 반드시 **2026년 현재 트렌드** 기준이어야 합니다. 아래 금지 목록에 해당하는 스타일은 절대 추천하지 마세요.
 
+### ⚠️ 현재 스타일 차별화 원칙 (필수)
+사진에서 사용자의 현재 헤어스타일(길이·컷·텍스처·앞머리 유무)을 반드시 파악하고, 그와 **명확하게 다른** 스타일을 추천하세요.
+- 현재와 동일하거나 미세하게만 다른 스타일(예: 현재 스트레이트 미디엄 → 스트레이트 미디엄 레이어) 추천 금지
+- 길이·컷·텍스처 중 최소 2가지 이상이 눈에 띄게 달라야 합니다
+- 합성 이미지로 만들었을 때 "전후 차이가 뚜렷하게 보일 것"을 기준으로 style_name과 action_plan을 작성하세요
+
 **[남성] ⛔ 절대 추천 금지 스타일 (구식/촌스러움):**
 - 무거운 올백 슬릭백 (과도한 포마드·겔로 고정된 스타일)
 - 구형 투블록 (측면을 밀고 위를 과도하게 부풀린 2010년대 스타일)
@@ -558,29 +564,36 @@ export const generateHairImage = onRequest(
       const constraintLine = constraintParts.length > 0 ? constraintParts.join(" ") + " " : "";
 
       const editInstruction =
-        `TASK: Replace this person's hairstyle with a completely new one.\n\n` +
-        `━━ NEW HAIRSTYLE ━━\n` +
-        `Style: "${hairStyleName}"\n` +
-        `How to do it: ${actionPlan}\n` +
-        (ageContext     ? `${ageContext}\n`     : "") +
-        (tpoContext     ? `${tpoContext}\n`     : "") +
-        (textureHint   ? `${textureHint}\n`    : "") +
-        (vibeContext   ? `${vibeContext}\n`    : "") +
-        (constraintLine ? `${constraintLine}\n` : "") +
-        `Personal color: ${personalColor}. Reference: 2026 Korean salon editorial.\n\n` +
-        `━━ WHAT TO CHANGE (hair only) ━━\n` +
-        `- Completely replace ALL of the current hair with the target hairstyle\n` +
-        `- Change the cut shape, length, volume, texture, and finish — make it OBVIOUS\n` +
-        `- If the original has long hair and the target is shorter, actually make it SHORT\n` +
-        `- If the original has straight hair and the target has waves, actually add waves\n` +
-        `- The viewer must immediately recognize this as a completely different hairstyle\n` +
-        `- A subtle or nearly-invisible change is a FAILURE — be bold and clear\n\n` +
-        `━━ WHAT NOT TO CHANGE (everything except hair) ━━\n` +
-        `- Eyes: keep exact eyelid shape — do NOT add double eyelids under any circumstance\n` +
-        `- Nose, mouth, eyebrows: pixel-accurate, no modification\n` +
-        `- Skin: no retouching, no smoothing, no beauty filter, no face slimming\n` +
-        `- Camera angle, background, clothing, body posture, lighting: identical\n\n` +
-        `RESULT: Same person, same photo — but with a dramatically different, clearly visible new hairstyle. Photorealistic.`;
+        `[KOREAN SALON HAIRSTYLE TRANSFORMATION — Before & After]\n\n` +
+        `STEP 1 — OBSERVE the current photo carefully:\n` +
+        `  • What is the current hair LENGTH? (very short / short / medium / long / very long)\n` +
+        `  • What is the current hair TEXTURE? (straight / wavy / curly / perm)\n` +
+        `  • Does the current style have BANGS? (yes / no)\n` +
+        `  • What is the current VOLUME? (flat / moderate / voluminous)\n\n` +
+        `STEP 2 — Now apply a completely NEW hairstyle that contrasts strongly with what you observed:\n` +
+        `  Target style: "${hairStyleName}"\n` +
+        `  Stylist's action: ${actionPlan}\n` +
+        (ageContext     ? `  Client age group: ${ageGroup}\n`                      : "") +
+        (tpoContext     ? `  Occasion: ${tpo?.category} — ${tpo?.sub_category}\n`  : "") +
+        (textureHint   ? `  Natural texture to work with: ${hairTexture}\n`        : "") +
+        (vibeContext   ? `  Fashion aesthetic: ${vibeDesc}\n`                      : "") +
+        (constraintLine ? `  Hard constraints: ${constraintLine}\n`                : "") +
+        `  Personal color: ${personalColor}\n` +
+        `  Trend reference: 2026 Korean salon editorial (DAZED Korea · Vogue Korea)\n\n` +
+        `TRANSFORMATION RULES:\n` +
+        `• Completely replace the entire hairstyle — cut, length, shape, volume, texture, and finish all must reflect the target\n` +
+        `• The change must be immediately and unmistakably visible when compared side by side with the original\n` +
+        `• If current hair is LONG → the new style must be noticeably SHORTER (actually cut it)\n` +
+        `• If current hair is STRAIGHT → actually add the target wave/curl/texture\n` +
+        `• If current has BANGS but target does not → remove bangs, reveal the forehead\n` +
+        `• If current has NO BANGS but target does → add bangs as described\n` +
+        `• A salon before/after where the hair looks nearly the same is a failed shot — make the difference real\n\n` +
+        `PROTECTED ZONE (pixel-accurate, zero alteration):\n` +
+        `• Eyes: eyelid fold, pupil size, lash style — do NOT add double eyelids or alter eye shape\n` +
+        `• Nose, mouth, jaw, cheekbones, eyebrows — no modification whatsoever\n` +
+        `• Skin: no brightening, no smoothing, no beauty filter, no face slimming\n` +
+        `• Camera angle, background, lighting, clothing, body position — completely unchanged\n\n` +
+        `OUTPUT: Photorealistic image. Same composition and lighting as the input. The hairstyle is dramatically, obviously new.`;
 
       const editRes = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${geminiApiKey.value()}`,
@@ -592,7 +605,7 @@ export const generateHairImage = onRequest(
               { inlineData: { mimeType: faceMimeType, data: faceImageBase64 } },
               { text: editInstruction },
             ]}],
-            generationConfig: { responseModalities: ["IMAGE", "TEXT"], temperature: 0.85 },
+            generationConfig: { responseModalities: ["IMAGE", "TEXT"], temperature: 1.0 },
           }),
         }
       );
