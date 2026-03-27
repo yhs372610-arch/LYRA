@@ -49,12 +49,18 @@ export function restoreOriginalFace(
           // Gemini 결과를 원본 크기로 스케일링
           gc.drawImage(editImg, 0, 0, W, H);
 
-          // destination-out: 얼굴 타원 영역을 Gemini 레이어에서 제거
+          // destination-out: 얼굴 핵심 영역(눈·코·입·턱)만 Gemini 레이어에서 제거
           // → 그 자리에 아래에 깔린 원본 얼굴이 그대로 보임
+          //
+          // 핵심 원칙: 앞머리(H×0.20~0.28) 영역은 타원 밖에 있어야 Gemini의 새 앞머리가 보임
+          //   - cy=0.48H(눈·코 중심), ry=0.20H → 타원 상단 H×0.28(눈썹 상단, 앞머리 하단)
+          //   - 앞머리(H×0.20~0.28)는 타원 밖 → Gemini 헤어 그대로 표시 ✓
+          //   - 눈썹~턱(H×0.28~0.68)은 타원 안 → 원본 얼굴 복원 ✓
+          //   - rx=0.17W → 사이드 헤어(x<0.33W or x>0.67W)는 타원 밖 → Gemini 헤어 표시 ✓
           const cx = W * 0.50;
-          const cy = H * 0.46;  // 눈썹~턱 중심 (코 레벨)
-          const rx = W * 0.23;  // 사이드 헤어는 Gemini 레이어 유지
-          const ry = H * 0.28;  // 이마 하단~턱 완전 커버
+          const cy = H * 0.48;  // 눈/코 레벨
+          const rx = W * 0.17;  // 내부 얼굴 너비만 (사이드 헤어 제외)
+          const ry = H * 0.20;  // 눈썹 상단~턱 (앞머리 영역 제외)
 
           const maxR = Math.max(rx, ry);
           gc.save();
