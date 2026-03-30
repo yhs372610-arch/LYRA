@@ -33,10 +33,16 @@ export async function generateOutfitImageVertexAI(
   prompt: string,
   bodyImageBase64?: string,
   bodyMimeType?: string,
+  hairStyleName?: string,
+  hairActionPlan?: string,
+  accessories?: string[],
 ): Promise<string | null> {
   const res = await post<{ imageDataUrl: string | null }>("generateOutfitImage", {
     prompt,
     ...(bodyImageBase64 && bodyMimeType ? { bodyImageBase64, bodyMimeType } : {}),
+    ...(hairStyleName ? { hairStyleName } : {}),
+    ...(hairActionPlan ? { hairActionPlan } : {}),
+    ...(accessories?.length ? { accessories } : {}),
   });
   return res.imageDataUrl;
 }

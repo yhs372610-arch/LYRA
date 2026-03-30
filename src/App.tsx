@@ -1660,12 +1660,18 @@ export default function App() {
 
     setOutfitImageLoading(true);
     const outfitP = (bodyImageBase64 && bodyMimeType
-      ? generateOutfitImageVertexAI(imagen_prompt, bodyImageBase64, bodyMimeType)
-          .then((url) => {
-            if (url) setOutfitImageSynthesized(true);
-            return url;
-          })
-      : generateOutfitImageVertexAI(modelOutfitPrompt)
+      ? generateOutfitImageVertexAI(
+          imagen_prompt,
+          bodyImageBase64,
+          bodyMimeType,
+          hair.style_name,
+          hair.action_plan,
+          items.point_items,
+        ).then((url) => {
+          if (url) setOutfitImageSynthesized(true);
+          return url;
+        })
+      : generateOutfitImageVertexAI(modelOutfitPrompt, undefined, undefined, undefined, undefined, items.point_items)
     )
       .then((url) => { if (url) setOutfitImageUrl(url); return url ?? null; })
       .catch(() => null as string | null)

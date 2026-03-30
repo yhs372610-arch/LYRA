@@ -898,10 +898,13 @@ export const generateOutfitImage = onRequest(
     const uid = await verifyAuthWithUsageCheck(req.headers.authorization);
     if (!uid) { res.status(401).json({ error_message: "로그인이 필요하거나 오늘의 분석 기록이 없습니다." }); return; }
 
-    const { prompt, bodyImageBase64, bodyMimeType } = req.body as {
+    const { prompt, bodyImageBase64, bodyMimeType, hairStyleName, hairActionPlan, accessories } = req.body as {
       prompt: string;
       bodyImageBase64?: string;
       bodyMimeType?: string;
+      hairStyleName?: string;
+      hairActionPlan?: string;
+      accessories?: string[];
     };
 
     if (bodyImageBase64 && !validateImageSize(bodyImageBase64)) {
@@ -911,16 +914,27 @@ export const generateOutfitImage = onRequest(
 
     // 전신 사진이 있으면 → 사용자 사진에 패션 합성
     if (bodyImageBase64 && bodyMimeType) {
+      // 헤어스타일 지시 구성
+      const hairInstruction = hairStyleName
+        ? `- Hairstyle: change to "${hairStyleName}"${hairActionPlan ? ` (${hairActionPlan})` : ""}. Apply this new hairstyle naturally on the person.`
+        : `- Hair style and hair color must remain exactly the same as the original.`;
+
+      // 액세서리/아이템 지시 구성
+      const accessoriesInstruction = accessories && accessories.length > 0
+        ? `- Accessories to add: ${accessories.join(", ")}. Style these accessories naturally with the outfit.`
+        : "";
+
       const editInstruction =
         `You are editing a single photograph. Output ONE edited photo — not a collage, not a split view, not a before/after comparison. Output only the finished result.\n\n` +
-        `EDIT TASK: In this photo, replace ONLY the clothing and accessories with this outfit: ${prompt}.\n\n` +
+        `EDIT TASK: Apply a complete style transformation to this photo.\n\n` +
         `WHAT TO CHANGE:\n` +
-        `- Top, bottom, outerwear, shoes, bag, accessories — replace completely with the specified outfit.\n` +
+        `- Outfit: replace all clothing with this look — ${prompt}\n` +
+        `${hairInstruction}\n` +
+        (accessoriesInstruction ? `${accessoriesInstruction}\n` : "") +
         `- Keep the full body visible from head to toe, including shoes and floor.\n\n` +
         `WHAT NOT TO CHANGE (pixel-accurate protection):\n` +
         `- Face: eyelids, eye shape, nose, jaw, lips, skin tone — must be identical to the original.\n` +
         `- No beauty filter, no skin retouching, no face slimming whatsoever.\n` +
-        `- Hair style and hair color must remain exactly the same.\n` +
         `- Body proportions, pose, and stance must remain identical.\n` +
         `- Background, lighting direction, and shadow must remain identical.\n` +
         `- Image composition and framing must match the original exactly.\n\n` +
@@ -952,9 +966,12 @@ export const generateOutfitImage = onRequest(
     }
 
     // 전신 사진 없거나 합성 실패 시 → 랜덤 모델 이미지 생성
+    const accessoriesText = accessories && accessories.length > 0
+      ? ` Accessories: ${accessories.join(", ")}.`
+      : "";
     const imageDataUrl = await generateImageFromText(
       geminiApiKey.value(),
-      `Fashion lookbook photograph, full-body shot. ${prompt} ` +
+      `Fashion lookbook photograph, full-body shot. ${prompt}${accessoriesText} ` +
       `Camera framing: wide enough to show the model from the top of the head all the way down to the floor, including shoes completely. ` +
       `The shoes must be the lowest element in the frame with floor/ground visible beneath them. ` +
       `Do NOT cut off at knees, thighs, waist, or ankles. Portrait orientation.`
