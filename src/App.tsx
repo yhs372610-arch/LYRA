@@ -1618,6 +1618,7 @@ export default function App() {
     fashionStyles?: string[],
     bangsPref?: string,
     styleTendency?: string,
+    groomingTips?: { primary: string; secondary: string },
   ) {
     const { hair, items, imagen_prompt } = response.recommendations;
 
@@ -1638,6 +1639,7 @@ export default function App() {
       fashionStyles,
       bangsPref,
       styleTendency,
+      groomingTips,
     )
       .then(async ({ imageDataUrl, synthesized }) => {
         if (!imageDataUrl) return null;
@@ -2088,6 +2090,7 @@ export default function App() {
         fashionStyles,
         savedProfile?.bangsPref,
         savedProfile?.styleTendency,
+        response.analysis.grooming_beauty_tips,
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : "알 수 없는 오류가 발생했습니다.";

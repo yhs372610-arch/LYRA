@@ -409,7 +409,11 @@ const LYRA_SYSTEM_PROMPT = `
 - **중요 미팅/발표·면접·비즈니스 접대:** [남] 프렌치 크롭+미드 페이드, 텍스처드 슬릭백(라이트), 에어리 텍스처드 크롭 중 선택. [여] 슬릭 업스타일, 로우 번. 가장 단정·현대적.
 - **소개팅 첫 만남·저녁 레스토랑 데이트:** 자연스러운 웨이브, 루즈 하프업, 모던 미디엄. 호감형.
 - **소개팅 재회:** 슬릭하게 세련된 업스타일 또는 바디웨이브 롱. 첫 만남보다 자신감 있게.
-- **기념일/특별한 날·웨딩 하객·졸업식/입학식:** 슬릭 업스타일, 볼드 레트로 웨이브, 우아한 루즈 번.
+- **기념일/특별한 날 (데이트):** 루즈 하프업+헤어핀 포인트, 바디웨이브 롱, 버터플라이 컷 라이트 웨이브, 루즈 로우 번+페이스프레이밍. 우아하면서 로맨틱하게.
+- **웨딩 하객룩:** ⚠️ 다양성 필수 — "모던 슬릭 번"이나 "슬릭 업스타일" 한 가지로 수렴 절대 금지. 아래 후보에서 골고루 선택:
+  [여성] 루즈 하프업+헤어핀, 바디웨이브 롱, 컬럼비아 웨이브 롱, 버터플라이 컷+라이트 웨이브, 루즈 로우 번+페이스프레이밍, 슬릭 업스타일, 볼드 레트로 웨이브, 텍스처드 미디엄 울프컷 (우아하게 세팅한 버전)
+  [남성] 텍스처드 사이드파트 크롭, 에어리 텍스처드 크롭, 모던 슬릭백(라이트), 사이드파트+페이드, 소프트 텍스처드 크롭
+- **졸업식/입학식:** 슬릭 업스타일, 루즈 하프업, 클래식 레이어드 미디엄, 바디웨이브 롱. 단정하고 기억에 남는 모습.
 - **커플 나들이·데일리 주말:** 루즈 하프업, 클로 클립, 쉐기 미디엄. 자연스럽고 편안하게.
 - **홈웨어/카페 재택:** 클로 클립, 에어드라이 자연 텍스처, 루즈 번.
 - **친구 생일파티·페스티벌/콘서트:** 울프컷 볼드 세팅, 볼드 레트로 웨이브, 하프업 변형.
@@ -841,7 +845,7 @@ export const generateHairImage = onRequest(
     const uid = await verifyAuthWithUsageCheck(req.headers.authorization);
     if (!uid) { res.status(401).json({ error_message: "로그인이 필요하거나 오늘의 분석 기록이 없습니다." }); return; }
 
-    const { hairStyleName, actionPlan, gender, personalColor, faceImageBase64, faceMimeType, ageGroup, tpo, avoidHair, hairTexture, fashionStyles, bangsPref, styleTendency } = req.body as {
+    const { hairStyleName, actionPlan, gender, personalColor, faceImageBase64, faceMimeType, ageGroup, tpo, avoidHair, hairTexture, fashionStyles, bangsPref, styleTendency, groomingTips } = req.body as {
       hairStyleName: string;
       actionPlan: string;
       gender: string;
@@ -855,6 +859,7 @@ export const generateHairImage = onRequest(
       fashionStyles?: string[];
       bangsPref?: "있음" | "없음";
       styleTendency?: string;
+      groomingTips?: { primary: string; secondary: string };
     };
 
     // 얼굴 사진이 있으면 → Gemini 자연 헤어 변환
@@ -934,7 +939,14 @@ export const generateHairImage = onRequest(
         `• Face: eyes (including eyelid shape), nose, mouth, jaw, skin tone — pixel-accurate\n` +
         `• Skin texture — no retouching or beauty filter\n` +
         `• Clothing and accessories — unchanged\n\n` +
-        `OUTPUT: A single photorealistic image. The same photo as input, with only the hairstyle changed.`;
+        (gender === "여성" && groomingTips
+          ? `\nMAKEUP TO APPLY (women only):\n` +
+            `• Lip: ${groomingTips.primary} — apply this lip color naturally on the lips.\n` +
+            `• Eye: ${groomingTips.secondary} — apply this eye shadow naturally on the eyelids.\n` +
+            `Keep makeup tasteful and editorial — subtle enhancement, not heavy or overdone.\n`
+          : "") +
+        `OUTPUT: A single photorealistic image. The same photo as input, with the hairstyle changed` +
+        (gender === "여성" && groomingTips ? ` and makeup applied.` : `.`);
 
       const editRes = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${geminiApiKey.value()}`,
