@@ -34,6 +34,19 @@ import {
   AVOID_HAIR_OPTIONS, AVOID_FASHION_OPTIONS,
   type AgeGroup, type Lifestyle, type HairTexture, type HairDamage, type StylingEffort,
 } from "./types/profile";
+import {
+  trackUploadPhoto,
+  trackSelectTPO,
+  trackAnalyzeStart,
+  trackAnalyzeComplete,
+  trackAnalyzeError,
+  trackShareCard,
+  trackShareX,
+  trackShareLinkCopy,
+  trackProfileOpen,
+  trackProfileSave,
+  trackPersonalColorCorrect,
+} from "./lib/analytics";
 
 const DAILY_LIMIT = 5;
 
@@ -275,6 +288,12 @@ function HairCard({
   imageLoading: boolean;
   synthesized: boolean;
 }) {
+  const [tab, setTab] = React.useState<"best" | "second" | "worst">("best");
+  const tabs = [
+    { key: "best" as const, label: "BEST" },
+    ...(hair.second_best ? [{ key: "second" as const, label: "2ND" }] : []),
+    ...(hair.worst ? [{ key: "worst" as const, label: "AVOID" }] : []),
+  ];
   return (
     <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
       {/* 헤어 이미지 영역 */}
@@ -300,11 +319,56 @@ function HairCard({
       )}
       <div className="p-5">
         <SectionHeader icon="✂️" title="헤어스타일 레이어" accent="text-amber-600" badge="Layer 1" />
-        <p className="font-semibold text-gray-900 mb-1">{hair.style_name}</p>
-        <p className="text-sm text-gray-600 mb-3">{hair.action_plan}</p>
-        <p className="text-sm text-amber-700 italic bg-amber-50 rounded-xl px-3 py-2">
-          💡 {hair.wow_reason}
-        </p>
+        {/* 탭 버튼 */}
+        {tabs.length > 1 && (
+          <div className="flex gap-1 mb-3">
+            {tabs.map((t) => (
+              <button
+                key={t.key}
+                onClick={() => setTab(t.key)}
+                className={`px-3 py-1 rounded-full text-xs font-bold border transition-all ${
+                  tab === t.key
+                    ? t.key === "worst"
+                      ? "bg-red-100 border-red-300 text-red-700"
+                      : t.key === "second"
+                      ? "bg-blue-100 border-blue-300 text-blue-700"
+                      : "bg-amber-100 border-amber-300 text-amber-700"
+                    : "bg-gray-50 border-gray-200 text-gray-400"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {/* BEST */}
+        {tab === "best" && (
+          <>
+            <p className="font-semibold text-gray-900 mb-1">{hair.style_name}</p>
+            <p className="text-sm text-gray-600 mb-3">{hair.action_plan}</p>
+            <p className="text-sm text-amber-700 italic bg-amber-50 rounded-xl px-3 py-2">
+              💡 {hair.wow_reason}
+            </p>
+          </>
+        )}
+        {/* 2ND BEST */}
+        {tab === "second" && hair.second_best && (
+          <>
+            <p className="font-semibold text-blue-800 mb-1">{hair.second_best.style_name}</p>
+            <p className="text-sm text-blue-700 italic bg-blue-50 rounded-xl px-3 py-2">
+              ✨ {hair.second_best.why}
+            </p>
+          </>
+        )}
+        {/* WORST (AVOID) */}
+        {tab === "worst" && hair.worst && (
+          <>
+            <p className="font-semibold text-red-800 mb-1 line-through decoration-red-400">{hair.worst.style_name}</p>
+            <p className="text-sm text-red-700 italic bg-red-50 rounded-xl px-3 py-2">
+              ⚠️ {hair.worst.why}
+            </p>
+          </>
+        )}
       </div>
     </div>
   );
@@ -324,6 +388,12 @@ function FashionCard({
   imageUrl: string | null;
   imageLoading: boolean;
 }) {
+  const [tab, setTab] = React.useState<"best" | "second" | "worst">("best");
+  const tabs = [
+    { key: "best" as const, label: "BEST" },
+    ...(fashion.second_best ? [{ key: "second" as const, label: "2ND" }] : []),
+    ...(fashion.worst ? [{ key: "worst" as const, label: "AVOID" }] : []),
+  ];
   return (
     <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
       {/* 코디 이미지 */}
@@ -352,18 +422,63 @@ function FashionCard({
           accent="text-gray-700"
           badge="Layer 2"
         />
-        <p className="font-semibold text-gray-900 mb-3">{fashion.style_name}</p>
-        <ul className="space-y-1.5 mb-3">
-          {fashion.items.map((item, i) => (
-            <li key={i} className="text-sm text-gray-700 flex gap-2">
-              <span className="text-gray-300 mt-px">•</span>
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="text-sm text-purple-600 italic bg-purple-50 rounded-xl px-3 py-2">
-          ✨ {fashion.wow_reason}
-        </p>
+        {/* 탭 버튼 */}
+        {tabs.length > 1 && (
+          <div className="flex gap-1 mb-3">
+            {tabs.map((t) => (
+              <button
+                key={t.key}
+                onClick={() => setTab(t.key)}
+                className={`px-3 py-1 rounded-full text-xs font-bold border transition-all ${
+                  tab === t.key
+                    ? t.key === "worst"
+                      ? "bg-red-100 border-red-300 text-red-700"
+                      : t.key === "second"
+                      ? "bg-blue-100 border-blue-300 text-blue-700"
+                      : "bg-purple-100 border-purple-300 text-purple-700"
+                    : "bg-gray-50 border-gray-200 text-gray-400"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {/* BEST */}
+        {tab === "best" && (
+          <>
+            <p className="font-semibold text-gray-900 mb-3">{fashion.style_name}</p>
+            <ul className="space-y-1.5 mb-3">
+              {fashion.items.map((item, i) => (
+                <li key={i} className="text-sm text-gray-700 flex gap-2">
+                  <span className="text-gray-300 mt-px">•</span>
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-sm text-purple-600 italic bg-purple-50 rounded-xl px-3 py-2">
+              ✨ {fashion.wow_reason}
+            </p>
+          </>
+        )}
+        {/* 2ND BEST */}
+        {tab === "second" && fashion.second_best && (
+          <>
+            <p className="font-semibold text-blue-800 mb-1">{fashion.second_best.style_name}</p>
+            <p className="text-sm text-blue-700 italic bg-blue-50 rounded-xl px-3 py-2">
+              ✨ {fashion.second_best.why}
+            </p>
+          </>
+        )}
+        {/* WORST (AVOID) */}
+        {tab === "worst" && fashion.worst && (
+          <>
+            <p className="font-semibold text-red-800 mb-1 line-through decoration-red-400">{fashion.worst.style_name}</p>
+            <p className="text-sm text-red-700 italic bg-red-50 rounded-xl px-3 py-2">
+              ⚠️ {fashion.worst.why}
+            </p>
+          </>
+        )}
       </div>
     </div>
   );
@@ -1247,6 +1362,7 @@ export default function App() {
     try {
       await saveProfile(user.uid, profile);
       setSavedProfile(profile);
+      trackProfileSave();
       // 프로필에서 퍼스널 컬러 수정 시 현재 세션에도 즉시 반영
       if (profile.personal_color !== undefined) {
         setCorrectedPersonalColor(profile.personal_color || null);
@@ -1323,6 +1439,7 @@ export default function App() {
     setResult(null);
     setError(null);
     resetImages();
+    trackUploadPhoto("face");
   }
 
   function handleBodyFileChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -1333,6 +1450,7 @@ export default function App() {
     setResult(null);
     setError(null);
     resetImages();
+    trackUploadPhoto("body");
   }
 
   // 분석 완료 후 이미지 생성 (모두 병렬, non-blocking) + Storage 업로드
@@ -1438,6 +1556,7 @@ export default function App() {
     const encoded = encodeURIComponent(text);
     const encodedUrl = encodeURIComponent(url);
     window.open(`https://x.com/intent/tweet?text=${encoded}&url=${encodedUrl}`, "_blank", "noopener");
+    trackShareX();
   }
 
   // 서비스 URL 공유 — 항상 메뉴 표시 (모바일/PC 동일)
@@ -1463,6 +1582,7 @@ export default function App() {
       .then(() => showToast("링크가 복사되었습니다 ✓"))
       .catch(() => showToast("복사에 실패했습니다."));
     setShowServiceShareMenu(false);
+    trackShareLinkCopy();
   }
 
   // 결과 공유 — 항상 메뉴 표시 후 옵션 선택 (모바일/PC 동일)
@@ -1515,82 +1635,157 @@ export default function App() {
   async function buildShareCardDataUrl(): Promise<string | null> {
     if (!result) return null;
     try {
-      const W = 800, H = 980, SCALE = 2, PAD = 48;
+      // 9:16 인스타그램 스토리 규격
+      const W = 1080, H = 1920, PAD = 72;
       const canvas = document.createElement("canvas");
-      canvas.width = W * SCALE; canvas.height = H * SCALE;
+      canvas.width = W; canvas.height = H;
       const ctx = canvas.getContext("2d")!;
-      ctx.scale(SCALE, SCALE);
       const FONT = "Pretendard, -apple-system, BlinkMacSystemFont, sans-serif";
-      const isWomen = gender === "여성";
-      const primary = isWomen ? "#f43f5e" : "#2563eb";
-      const primaryDark = isWomen ? "#be123c" : "#1e40af";
-      const INNER = W - PAD * 2;
 
-      ctx.fillStyle = "#f9fafb"; ctx.fillRect(0, 0, W, H);
-      const grad = ctx.createLinearGradient(0, 0, W, 180);
-      grad.addColorStop(0, primary); grad.addColorStop(1, primaryDark);
-      ctx.fillStyle = grad; ctx.fillRect(0, 0, W, 180);
+      // ── 퍼스널 컬러별 배경 팔레트 ──
+      const pc = result.analysis.personal_color;
+      const pcPalette: Record<string, { bg1: string; bg2: string; accent: string; tag: string }> = {
+        "봄 웜":  { bg1: "#ff8c42", bg2: "#f7d89a", accent: "#d45a00", tag: "#fff3e0" },
+        "여름 쿨": { bg1: "#7c9bd6", bg2: "#d8e6f7", accent: "#1a4fa0", tag: "#e8f0fb" },
+        "가을 웜": { bg1: "#b5541c", bg2: "#e8c07a", accent: "#7a3010", tag: "#fff0e0" },
+        "겨울 쿨": { bg1: "#1e3a5f", bg2: "#7fa8d4", accent: "#0a1f3a", tag: "#e6edf6" },
+      };
+      const pal = pcPalette[pc] ?? { bg1: "#6b7280", bg2: "#d1d5db", accent: "#374151", tag: "#f3f4f6" };
 
+      // ── 배경: 상단 그라디언트 + 하단 다크카드 ──
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, H * 0.55);
+      bgGrad.addColorStop(0, pal.bg1);
+      bgGrad.addColorStop(1, pal.bg2);
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // 하단 라운드 카드 (다크)
+      const cardY = H * 0.52;
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.roundRect(0, cardY, W, H - cardY, [60, 60, 0, 0]);
+      ctx.fill();
+
+      // ── 헤어 이미지 (상단 중앙) ──
+      const imgAreaH = H * 0.50;
+      if (hairImageUrl) {
+        await new Promise<void>((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            const aspect = img.naturalWidth / img.naturalHeight;
+            const drawH = imgAreaH;
+            const drawW = drawH * aspect;
+            const dx = (W - drawW) / 2;
+            // 원형 클리핑
+            const cx = W / 2, cy = imgAreaH * 0.48;
+            const r = Math.min(drawW, drawH) * 0.46;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.clip();
+            ctx.drawImage(img, dx, cy - r, drawW, drawW / aspect);
+            ctx.restore();
+            // 원형 테두리
+            ctx.strokeStyle = "rgba(255,255,255,0.7)";
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.stroke();
+            resolve();
+          };
+          img.onerror = () => resolve();
+          img.src = hairImageUrl;
+        });
+      }
+
+      // ── 상단: LYRA 로고 + 날짜 ──
+      ctx.fillStyle = "rgba(255,255,255,0.95)";
+      ctx.font = `bold 72px ${FONT}`;
+      ctx.fillText("LYRA", PAD, 110);
+      ctx.font = `32px ${FONT}`;
+      ctx.fillStyle = "rgba(255,255,255,0.75)";
+      ctx.fillText("AI 스타일 분석 리포트", PAD, 158);
+
+      // ── 퍼스널 컬러 배지 (상단 우측) ──
+      ctx.font = `bold 28px ${FONT}`;
+      const badgeTw = ctx.measureText(pc).width;
+      const bx = W - PAD - badgeTw - 32, by = 68, bw = badgeTw + 32, bh = 52;
+      ctx.fillStyle = "rgba(255,255,255,0.25)";
+      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 26); ctx.fill();
       ctx.fillStyle = "#fff";
-      ctx.font = `bold 52px ${FONT}`; ctx.fillText("LYRA", PAD, 76);
-      ctx.font = `20px ${FONT}`; ctx.fillStyle = "rgba(255,255,255,0.85)";
-      ctx.fillText("AI 이미지 컨설턴트 — 스타일 분석 리포트", PAD, 114);
-      ctx.font = `13px ${FONT}`; ctx.fillStyle = "rgba(255,255,255,0.6)";
-      const dateStr = new Date().toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric" });
-      ctx.fillText(dateStr, PAD, 148);
-      const tpoLabel = SCENARIOS[scenarioIndex].label;
-      const tpoW = ctx.measureText(tpoLabel).width;
-      ctx.fillText(tpoLabel, W - PAD - tpoW, 148);
+      ctx.fillText(pc, bx + 16, by + 36);
 
-      const pillBg: Record<string, string> = { "봄 웜": "#f97316", "여름 쿨": "#3b82f6", "가을 웜": "#d97706", "겨울 쿨": "#475569" };
-      const drawPill = (text: string, px: number, py: number, bg: string, fg = "#fff") => {
-        ctx.font = `bold 13px ${FONT}`;
-        const tw = ctx.measureText(text).width;
-        const ph = 26, pr = 13, paddingX = 14;
-        ctx.fillStyle = bg;
-        ctx.beginPath(); ctx.roundRect(px, py - ph / 2, tw + paddingX * 2, ph, pr); ctx.fill();
-        ctx.fillStyle = fg; ctx.fillText(text, px + paddingX, py + 5);
-        return tw + paddingX * 2 + 8;
+      // ── 하단 카드 내용 ──
+      const INNER = W - PAD * 2;
+      let y = cardY + 72;
+
+      // 섹션 레이블 헬퍼
+      const sectionLabel = (label: string, yPos: number) => {
+        ctx.font = `bold 28px ${FONT}`;
+        ctx.fillStyle = pal.bg2;
+        ctx.fillText(label, PAD, yPos);
+        return yPos + 38;
+      };
+      // 본문 텍스트 헬퍼
+      const bodyText = (text: string, yPos: number, size = 34) => {
+        ctx.font = `${size}px ${FONT}`;
+        ctx.fillStyle = "#f1f5f9";
+        return wrapText(ctx, text, PAD, yPos, INNER, size + 8) + 12;
+      };
+      // 구분선 헬퍼
+      const divider = (yPos: number) => {
+        ctx.fillStyle = "rgba(255,255,255,0.1)";
+        ctx.fillRect(PAD, yPos, INNER, 1);
+        return yPos + 32;
       };
 
-      let y = 200;
-      ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = "#6b7280"; ctx.fillText("PERSONAL ANALYSIS", PAD, y); y += 24;
-      const pc = result.analysis.personal_color;
-      const pillW = drawPill(pc, PAD, y + 13, pillBg[pc] ?? "#6b7280");
-      drawPill(result.analysis.face_shape, PAD + pillW, y + 13, "#e5e7eb", "#374151");
-      if (result.analysis.body_type) drawPill(result.analysis.body_type, PAD + pillW + ctx.measureText(result.analysis.face_shape).width + 28 + 8 + 8, y + 13, "#e5e7eb", "#374151");
-      y += 52;
+      // 얼굴형 + 체형 칩
+      ctx.font = `bold 28px ${FONT}`;
+      const drawChip = (text: string, cx2: number, cy2: number) => {
+        const tw = ctx.measureText(text).width;
+        ctx.fillStyle = "rgba(255,255,255,0.12)";
+        ctx.beginPath(); ctx.roundRect(cx2, cy2 - 20, tw + 28, 40, 20); ctx.fill();
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillText(text, cx2 + 14, cy2 + 10);
+        return tw + 28 + 12;
+      };
+      let chipX = PAD;
+      chipX += drawChip(result.analysis.face_shape, chipX, y + 6);
+      if (result.analysis.body_type) drawChip(result.analysis.body_type, chipX, y + 6);
+      y += 58;
 
-      ctx.fillStyle = "#e5e7eb"; ctx.fillRect(PAD, y, INNER, 1); y += 20;
-      ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = "#6b7280"; ctx.fillText("PERSONAL COLOR DESC", PAD, y); y += 22;
-      ctx.font = `15px ${FONT}`; ctx.fillStyle = "#374151";
-      y = wrapText(ctx, result.analysis.personal_color_desc, PAD, y, INNER, 22) + 16;
+      y = divider(y);
 
-      ctx.fillStyle = "#e5e7eb"; ctx.fillRect(PAD, y, INNER, 1); y += 20;
-      ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = "#6b7280"; ctx.fillText("LAYER 1 — HAIR", PAD, y); y += 22;
-      ctx.font = `bold 18px ${FONT}`; ctx.fillStyle = "#111827"; ctx.fillText(result.recommendations.hair.style_name, PAD, y); y += 26;
-      ctx.font = `14px ${FONT}`; ctx.fillStyle = "#6b7280";
-      y = wrapText(ctx, result.recommendations.hair.action_plan, PAD, y, INNER, 20) + 16;
+      // Layer 1 헤어
+      y = sectionLabel("✂ HAIR STYLE", y);
+      ctx.font = `bold 42px ${FONT}`; ctx.fillStyle = "#fff";
+      ctx.fillText(result.recommendations.hair.style_name, PAD, y); y += 52;
+      y = bodyText(result.recommendations.hair.action_plan, y, 30);
 
-      ctx.fillStyle = "#e5e7eb"; ctx.fillRect(PAD, y, INNER, 1); y += 20;
-      ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = "#6b7280"; ctx.fillText("LAYER 2 — FASHION", PAD, y); y += 22;
-      ctx.font = `bold 18px ${FONT}`; ctx.fillStyle = "#111827"; ctx.fillText(result.recommendations.fashion.style_name, PAD, y); y += 26;
-      ctx.font = `14px ${FONT}`; ctx.fillStyle = "#6b7280";
-      const fashionItems = result.recommendations.fashion.items.slice(0, 3).join("  ·  ");
-      y = wrapText(ctx, fashionItems, PAD, y, INNER, 20) + 16;
+      y = divider(y);
 
-      ctx.fillStyle = "#e5e7eb"; ctx.fillRect(PAD, y, INNER, 1); y += 20;
-      ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = "#6b7280"; ctx.fillText("LAYER 3 — ITEMS", PAD, y); y += 22;
-      ctx.font = `14px ${FONT}`; ctx.fillStyle = "#374151";
-      y = wrapText(ctx, result.recommendations.items.point_items.join("  ·  "), PAD, y, INNER, 20) + 24;
+      // Layer 2 패션
+      y = sectionLabel("👗 FASHION", y);
+      ctx.font = `bold 42px ${FONT}`; ctx.fillStyle = "#fff";
+      ctx.fillText(result.recommendations.fashion.style_name, PAD, y); y += 52;
+      y = bodyText(result.recommendations.fashion.items.slice(0, 3).join(" · "), y, 30);
 
-      ctx.fillStyle = "#e5e7eb"; ctx.fillRect(PAD, y, INNER, 1); y += 18;
-      ctx.font = `bold 15px ${FONT}`; ctx.fillStyle = primary; ctx.fillText("LYRA", PAD, y + 14);
-      ctx.font = `13px ${FONT}`; ctx.fillStyle = "#9ca3af"; ctx.fillText("lyra-491003.web.app", PAD + 56, y + 14);
-      const month = new Date().getMonth() + 1;
-      const seasonLabel = month >= 3 && month <= 5 ? "🌸 봄" : month >= 6 && month <= 8 ? "☀️ 여름" : month >= 9 && month <= 11 ? "🍂 가을" : "❄️ 겨울";
-      const sw = ctx.measureText(seasonLabel).width;
-      ctx.fillText(seasonLabel, W - PAD - sw, y + 14);
+      y = divider(y);
+
+      // Layer 3 아이템
+      y = sectionLabel("💎 POINT ITEMS", y);
+      y = bodyText(result.recommendations.items.point_items.join(" · "), y, 30);
+
+      // ── 하단 푸터: 해시태그 + URL ──
+      const footerY = H - 100;
+      ctx.font = `bold 32px ${FONT}`;
+      ctx.fillStyle = pal.bg2;
+      ctx.fillText("#LYRA스타일분석", PAD, footerY);
+      ctx.font = `28px ${FONT}`;
+      ctx.fillStyle = "rgba(255,255,255,0.45)";
+      const urlText = "lyra-491003.web.app";
+      const urlW = ctx.measureText(urlText).width;
+      ctx.fillText(urlText, W - PAD - urlW, footerY);
 
       return canvas.toDataURL("image/png");
     } catch {
@@ -1609,6 +1804,7 @@ export default function App() {
       link.href = pngDataUrl;
       link.click();
       showToast("이미지로 저장되었습니다 ✓");
+      trackShareCard();
     } catch (e) {
       console.error("[shareCard]", e);
       showToast("카드 생성에 실패했습니다.");
@@ -1627,6 +1823,7 @@ export default function App() {
     setError(null);
     setResult(null);
     resetImages();
+    trackAnalyzeStart(gender, !!bodySelectedFile);
 
     try {
       // compressToJpeg: HEIC/PNG/WebP → JPEG 정규화 + 리사이즈 (iOS mimeType 버그 방어)
@@ -1665,6 +1862,11 @@ export default function App() {
       const response = await analyzeStyleImage(params);
       setResult(response);
       setTodayCount((c) => c + 1);
+      trackAnalyzeComplete(
+        response.analysis.personal_color,
+        response.analysis.face_shape,
+        response.remainingToday ?? (effectiveLimit - todayCount - 1)
+      );
 
       // 퍼스널 컬러 확정값 (수동 수정 > AI 결과)
       const confirmedColor = correctedPersonalColor ?? response.analysis.personal_color;
@@ -1718,6 +1920,7 @@ export default function App() {
       const msg = err instanceof Error ? err.message : "알 수 없는 오류가 발생했습니다.";
       setError(msg);
       console.error("LYRA 오류:", err);
+      trackAnalyzeError(msg);
     } finally {
       setLoading(false);
     }
@@ -1809,7 +2012,7 @@ export default function App() {
                 <div className="flex items-center gap-1">
                   {/* 아바타 — 클릭 시 프로필 모달 */}
                   <button
-                    onClick={() => setShowProfileModal(true)}
+                    onClick={() => { setShowProfileModal(true); trackProfileOpen(); }}
                     className="relative shrink-0"
                     title="프로필 설정"
                   >
@@ -2089,7 +2292,7 @@ export default function App() {
               s.category !== tpoCategory ? null : (
                 <button
                   key={i}
-                  onClick={() => setScenarioIndex(i)}
+                  onClick={() => { setScenarioIndex(i); trackSelectTPO(SCENARIOS[i].category, SCENARIOS[i].sub_category); }}
                   className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
                     scenarioIndex === i
                       ? `${theme.bg} text-white border-transparent shadow-sm`
@@ -2395,7 +2598,7 @@ export default function App() {
                     return (
                       <button
                         key={color}
-                        onClick={() => setCorrectedPersonalColor(color)}
+                        onClick={() => { setCorrectedPersonalColor(color); if (!active) trackPersonalColorCorrect(color); }}
                         className={`px-3 py-2 rounded-xl border-2 text-xs font-semibold transition-all duration-150
                           ${active ? colorMap[color] + " shadow-sm" : "bg-gray-50 border-gray-200 text-gray-400 hover:border-gray-300"}`}
                       >

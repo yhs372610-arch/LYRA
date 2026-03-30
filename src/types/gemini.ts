@@ -7,11 +7,19 @@
 // 3-레이어 추천 타입
 // ------------------------------------------------------------
 
+/** 대안 스타일 (2nd Best / Worst 공용) */
+export interface LyraAlternative {
+  style_name: string;
+  why: string;  // 추천 이유(2nd) 또는 피해야 할 이유(worst)
+}
+
 /** 레이어 1: 헤어 — 얼굴형 단점 보완 */
 export interface LyraHair {
   style_name: string;   // "세미 리프컷"
   action_plan: string;  // "옆머리 다운펌 + 가르마 볼륨"
   wow_reason: string;   // "둥근 얼굴형은 옆을 누르고 위를 살려야 턱선이 살아납니다."
+  second_best?: LyraAlternative;   // 도전해볼 만한 2순위 스타일
+  worst?: LyraAlternative;         // 피해야 할 스타일
 }
 
 /** 레이어 2: 패션 — TPO × 퍼스널 컬러 */
@@ -19,6 +27,8 @@ export interface LyraFashion {
   style_name: string;  // "스마트 캐주얼 오피스룩"
   items: string[];     // ["네이비 린넨 셔츠", "그레이 슬랙스", "더비슈즈"]
   wow_reason: string;  // "여름 쿨톤인 주인님께 네이비는 최고의 안색 보정제입니다."
+  second_best?: LyraAlternative;   // 도전해볼 만한 2순위 코디
+  worst?: LyraAlternative;         // 피해야 할 코디
 }
 
 /** 레이어 3: 포인트 아이템 — 퍼스널 컬러 완성 */
@@ -63,6 +73,7 @@ export interface LyraSuccessResponse {
   error_message: null;
   analysis: LyraAnalysis;
   recommendations: LyraRecommendations;
+  remainingToday?: number;
 }
 
 export interface LyraErrorResponse {
