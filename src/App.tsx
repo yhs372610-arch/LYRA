@@ -50,6 +50,32 @@ import {
 
 const DAILY_LIMIT = 5;
 
+// ------------------------------------------------------------
+// LYRA 코드 생성 — 퍼스널 컬러 × 얼굴형 × 체형
+// Z세대 "패션 DNA" 코드 (예: #SC-E-SL)
+// ------------------------------------------------------------
+const PC_CODE: Record<string, string> = {
+  "봄 웜": "SW", "여름 쿨": "SC", "가을 웜": "AW", "겨울 쿨": "WC",
+};
+const FACE_CODE: Record<string, string> = {
+  "달걀형": "E", "둥근형": "R", "각진형": "S", "긴형": "L", "하트형": "H",
+};
+const BODY_CODE: Record<string, string> = {
+  "슬림형": "SL", "통통형": "PL", "근육형": "MS",
+  "상체발달형": "UB", "하체발달형": "LB", "평균형": "AV",
+};
+
+function generateLyraCode(
+  personalColor: string,
+  faceShape: string,
+  bodyType?: string | null
+): string {
+  const pc = PC_CODE[personalColor] ?? personalColor.slice(0, 2).toUpperCase();
+  const face = FACE_CODE[faceShape] ?? faceShape.slice(0, 1).toUpperCase();
+  const body = bodyType ? `-${BODY_CODE[bodyType] ?? bodyType.slice(0, 2).toUpperCase()}` : "";
+  return `#${pc}-${face}${body}`;
+}
+
 function getTodayKST(): string {
   const now = new Date();
   const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
@@ -244,6 +270,31 @@ function ImageSkeleton({
     >
       <p className="text-xs text-gray-400">{message}</p>
     </div>
+  );
+}
+
+// ------------------------------------------------------------
+// LYRA 코드 배지 — 복사 기능 포함
+// ------------------------------------------------------------
+function LyraCodeBadge({ code }: { code: string }) {
+  const [copied, setCopied] = React.useState(false);
+  function handleCopy() {
+    navigator.clipboard?.writeText(`나의 패션 DNA: ${code} ✨ lyra-491003.web.app`).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }
+  return (
+    <button
+      onClick={handleCopy}
+      title="클릭해서 코드 복사"
+      className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border-2 border-dashed border-purple-300 bg-purple-50 hover:bg-purple-100 transition-all group"
+    >
+      <span className="text-xs font-bold text-purple-700 tracking-wider">{code}</span>
+      <span className="text-[10px] text-purple-400 group-hover:text-purple-600 transition-colors">
+        {copied ? "✓ 복사됨" : "복사"}
+      </span>
+    </button>
   );
 }
 
@@ -575,6 +626,100 @@ const SUB_QUESTIONS = {
     ],
   },
 };
+
+// ------------------------------------------------------------
+// 로그인 전 샘플 미리보기
+// ------------------------------------------------------------
+const SAMPLE_RESULT = {
+  lyraCode: "#SC-E-SL",
+  personalColor: "여름 쿨",
+  faceShape: "달걀형",
+  bodyType: "슬림형",
+  personalColorDesc: "주인님의 피부는 블루베이스 쿨톤. 라벤더·파우더 블루·로즈가 안색을 한층 맑게 만들어 줍니다.",
+  hair: { style_name: "버터플라이 컷", action_plan: "앞머리 없이 이마를 열고, 레이어드로 얼굴 옆선을 날렵하게" },
+  fashion: { style_name: "오버핏 블레이저 + 미니 코디", items: ["크림 화이트 오버핏 블레이저", "블랙 미니 스커트", "화이트 로퍼"] },
+  items: ["실버 얇은 체인 목걸이", "파우더 블루 미니 백", "선명한 로즈 립"],
+};
+
+function SamplePreview({ onLogin, signingIn }: { onLogin: () => void; signingIn: boolean }) {
+  return (
+    <div className="space-y-3">
+      {/* 샘플 배지 */}
+      <div className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-purple-50 to-blue-50 border border-purple-200 rounded-2xl">
+        <span className="text-sm">✨</span>
+        <p className="text-xs font-semibold text-purple-700 flex-1">아래는 LYRA 분석 샘플입니다. 내 사진으로 분석하면 나만의 결과가 나와요.</p>
+      </div>
+
+      {/* 샘플 리포트 카드 */}
+      <div className="bg-white border-2 border-dashed border-purple-200 rounded-2xl p-5 space-y-4 relative overflow-hidden">
+        {/* 블러 오버레이 — 하단 1/3 */}
+        <div className="absolute bottom-0 left-0 right-0 h-28 bg-gradient-to-t from-white via-white/90 to-transparent z-10 flex items-end justify-center pb-4">
+          <button
+            onClick={onLogin}
+            disabled={signingIn}
+            className="flex items-center gap-2 bg-gradient-to-r from-purple-600 to-blue-600 text-white text-sm font-bold px-5 py-2.5 rounded-xl shadow-md hover:opacity-90 transition-all disabled:opacity-60"
+          >
+            {signingIn ? (
+              <span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+            ) : "✦"}
+            {signingIn ? "로그인 중..." : "내 결과 보기 — 무료 시작"}
+          </button>
+        </div>
+
+        {/* LYRA 코드 */}
+        <div className="flex items-center justify-between">
+          <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest">샘플 분석 리포트</p>
+          <span className="px-3 py-1 rounded-full border-2 border-dashed border-purple-300 bg-purple-50 text-xs font-bold text-purple-700 tracking-wider">
+            {SAMPLE_RESULT.lyraCode}
+          </span>
+        </div>
+
+        {/* 분석 결과 */}
+        <div className="flex flex-wrap gap-3">
+          {[
+            { label: "퍼스널 컬러", value: SAMPLE_RESULT.personalColor },
+            { label: "얼굴형", value: SAMPLE_RESULT.faceShape },
+            { label: "체형", value: SAMPLE_RESULT.bodyType },
+          ].map(({ label, value }) => (
+            <div key={label} className="flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-gray-400">{label}</span>
+              <span className="text-sm font-bold text-gray-800">{value}</span>
+            </div>
+          ))}
+        </div>
+        <p className="text-sm text-gray-500 italic">{SAMPLE_RESULT.personalColorDesc}</p>
+
+        {/* 헤어 */}
+        <div className="border-t border-gray-100 pt-3 space-y-1">
+          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">✂ HAIR — Layer 1</p>
+          <p className="font-bold text-gray-800">{SAMPLE_RESULT.hair.style_name}</p>
+          <p className="text-xs text-gray-500">{SAMPLE_RESULT.hair.action_plan}</p>
+        </div>
+
+        {/* 패션 */}
+        <div className="border-t border-gray-100 pt-3 space-y-1">
+          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">👗 FASHION — Layer 2</p>
+          <p className="font-bold text-gray-800">{SAMPLE_RESULT.fashion.style_name}</p>
+          <ul className="space-y-0.5">
+            {SAMPLE_RESULT.fashion.items.map((item, i) => (
+              <li key={i} className="text-xs text-gray-500 flex gap-1.5"><span className="text-gray-300">•</span>{item}</li>
+            ))}
+          </ul>
+        </div>
+
+        {/* 아이템 */}
+        <div className="border-t border-gray-100 pt-3 space-y-1">
+          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">💎 ITEMS — Layer 3</p>
+          <div className="flex flex-wrap gap-1.5">
+            {SAMPLE_RESULT.items.map((item, i) => (
+              <span key={i} className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{item}</span>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function PersonalColorQuiz({
   onComplete,
@@ -1271,6 +1416,7 @@ export default function App() {
   const [scenarioIndex, setScenarioIndex] = useState(0);
   const [tpoCategory, setTpoCategory] = useState("출근");
   const [loading, setLoading] = useState(false);
+  const [loadingStep, setLoadingStep] = useState(0); // 0=대기 1=퍼스널컬러 2=헤어 3=패션 4=아이템
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [result, setResult] = useState<LyraSuccessResponse | null>(null);
@@ -1776,6 +1922,23 @@ export default function App() {
       y = sectionLabel("💎 POINT ITEMS", y);
       y = bodyText(result.recommendations.items.point_items.join(" · "), y, 30);
 
+      // ── LYRA 코드 배지 (카드 하단 분리선 위) ──
+      const lyraCode = generateLyraCode(
+        correctedPersonalColor ?? result.analysis.personal_color,
+        result.analysis.face_shape,
+        result.analysis.body_type
+      );
+      const codeY = H - 200;
+      ctx.font = `bold 36px ${FONT}`;
+      const codeTw = ctx.measureText(`나의 패션 DNA  ${lyraCode}`).width;
+      ctx.fillStyle = "rgba(255,255,255,0.08)";
+      ctx.beginPath(); ctx.roundRect(PAD, codeY - 28, codeTw + 40, 56, 28); ctx.fill();
+      ctx.fillStyle = pal.bg2;
+      ctx.fillText("나의 패션 DNA  ", PAD + 20, codeY + 14);
+      ctx.font = `bold 36px ${FONT}`;
+      ctx.fillStyle = "#fff";
+      ctx.fillText(lyraCode, PAD + 20 + ctx.measureText("나의 패션 DNA  ").width, codeY + 14);
+
       // ── 하단 푸터: 해시태그 + URL ──
       const footerY = H - 100;
       ctx.font = `bold 32px ${FONT}`;
@@ -1820,10 +1983,15 @@ export default function App() {
     if (!selectedFile) { showToast("사진을 먼저 선택해 주세요."); return; }
 
     setLoading(true);
+    setLoadingStep(1);
     setError(null);
     setResult(null);
     resetImages();
     trackAnalyzeStart(gender, !!bodySelectedFile);
+
+    const t1 = setTimeout(() => setLoadingStep(2), 3500);
+    const t2 = setTimeout(() => setLoadingStep(3), 7000);
+    const t3 = setTimeout(() => setLoadingStep(4), 10500);
 
     try {
       // compressToJpeg: HEIC/PNG/WebP → JPEG 정규화 + 리사이즈 (iOS mimeType 버그 방어)
@@ -1922,7 +2090,9 @@ export default function App() {
       console.error("LYRA 오류:", err);
       trackAnalyzeError(msg);
     } finally {
+      clearTimeout(t1); clearTimeout(t2); clearTimeout(t3);
       setLoading(false);
+      setLoadingStep(0);
     }
   }
 
@@ -2072,29 +2242,11 @@ export default function App() {
           </div>
         )}
 
-        {/* 로그인 안내 배너 (비로그인 시) */}
+        {/* 로그인 안내 배너 + 샘플 미리보기 (비로그인 시) */}
         {!authLoading && !user && (
-          <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 text-center space-y-2">
-            <p className="text-sm font-semibold text-blue-800">LYRA를 사용하려면 로그인이 필요합니다</p>
-            <p className="text-xs text-blue-600">무료로 하루 {effectiveLimit}회 AI 스타일 분석을 이용하세요</p>
-            <button
-              onClick={handleSignIn}
-              disabled={signingIn}
-              className="flex items-center gap-2 mx-auto bg-white border border-blue-200 rounded-xl px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-blue-50 shadow-sm transition-all disabled:opacity-60"
-            >
-              {signingIn ? (
-                <span className="inline-block w-4 h-4 border-2 border-gray-300 border-t-gray-600 rounded-full animate-spin" />
-              ) : (
-                <svg className="w-4 h-4" viewBox="0 0 24 24">
-                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
-                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-                </svg>
-              )}
-              {signingIn ? "로그인 중..." : "Google 계정으로 시작하기"}
-            </button>
-          </div>
+          <>
+            <SamplePreview onLogin={handleSignIn} signingIn={signingIn} />
+          </>
         )}
 
         {/* ① 성별 선택 */}
@@ -2339,7 +2491,11 @@ export default function App() {
           {loading ? (
             <span className="flex items-center justify-center gap-2">
               <span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              LYRA가 3-레이어 분석 중...
+              {loadingStep === 1 && "퍼스널 컬러 분석 중..."}
+              {loadingStep === 2 && "헤어 스타일 추천 중..."}
+              {loadingStep === 3 && "패션 스타일 추천 중..."}
+              {loadingStep === 4 && "아이템 큐레이션 중..."}
+              {loadingStep === 0 && "LYRA가 분석 중..."}
             </span>
           ) : !user ? (
             "로그인 후 이용 가능합니다"
@@ -2519,7 +2675,17 @@ export default function App() {
           <div ref={resultRef} className="space-y-5 pt-2">
             {/* 퍼스널 분석 리포트 */}
             <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm space-y-3">
-              <SectionHeader icon="🔍" title="퍼스널 분석 리포트" accent="text-gray-800" />
+              <div className="flex items-center justify-between">
+                <SectionHeader icon="🔍" title="퍼스널 분석 리포트" accent="text-gray-800" />
+                {/* LYRA 코드 배지 */}
+                <LyraCodeBadge
+                  code={generateLyraCode(
+                    correctedPersonalColor ?? result.analysis.personal_color,
+                    result.analysis.face_shape,
+                    result.analysis.body_type
+                  )}
+                />
+              </div>
               <div className="flex flex-wrap gap-x-6 gap-y-1.5">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold text-gray-400">퍼스널 컬러</span>
