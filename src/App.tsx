@@ -2169,7 +2169,11 @@ export default function App() {
 
           {/* 중앙: LYRA 타이틀 */}
           <div className="flex-1 text-center min-w-0">
-            <h1 className={`text-3xl font-bold tracking-tight transition-colors duration-300 ${theme.text}`}>
+            <h1
+              className={`text-3xl font-bold tracking-tight transition-colors duration-300 cursor-pointer hover:opacity-75 ${theme.text}`}
+              onClick={() => window.location.href = "/"}
+              title="홈으로"
+            >
               LYRA
             </h1>
             <p className="text-gray-400 text-xs sm:text-sm">AI 이미지 컨설턴트 — 3-레이어 스타일 분석</p>
