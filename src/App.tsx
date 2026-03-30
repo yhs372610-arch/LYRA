@@ -5,7 +5,6 @@ import {
   generateHairStyleImage,
   generateItemImage,
 } from "./lib/vertexai";
-import { restoreOriginalFace } from "./lib/imageComposite";
 import type {
   LyraSuccessResponse,
   LyraHair,
@@ -433,11 +432,13 @@ function FashionCard({
   fashionIcon,
   imageUrl,
   imageLoading,
+  synthesized,
 }: {
   fashion: LyraFashion;
   fashionIcon: string;
   imageUrl: string | null;
   imageLoading: boolean;
+  synthesized: boolean;
 }) {
   const [tab, setTab] = React.useState<"best" | "second" | "worst">("best");
   const tabs = [
@@ -459,7 +460,7 @@ function FashionCard({
               <>
                 <img src={imageUrl} alt="코디 참고 이미지" className="w-full object-contain" />
                 <span className="absolute top-3 right-3 bg-black/50 text-white text-[10px] px-2 py-1 rounded-full">
-                  참고 코디 이미지
+                  {synthesized ? "내 사진 기반 패션 합성" : "참고 코디 이미지"}
                 </span>
               </>
             )
@@ -1444,6 +1445,7 @@ export default function App() {
   const [hairImageSynthesized, setHairImageSynthesized] = useState(false);
   const [outfitImageUrl, setOutfitImageUrl] = useState<string | null>(null);
   const [outfitImageLoading, setOutfitImageLoading] = useState(false);
+  const [outfitImageSynthesized, setOutfitImageSynthesized] = useState(false);
   const [itemImages, setItemImages] = useState<(string | null)[]>([]);
   const [itemImagesLoading, setItemImagesLoading] = useState(false);
 
@@ -1573,6 +1575,7 @@ export default function App() {
     setHairImageSynthesized(false);
     setOutfitImageUrl(null);
     setOutfitImageLoading(false);
+    setOutfitImageSynthesized(false);
     setItemImages([]);
     setItemImagesLoading(false);
   }
@@ -1658,14 +1661,9 @@ export default function App() {
     setOutfitImageLoading(true);
     const outfitP = (bodyImageBase64 && bodyMimeType
       ? generateOutfitImageVertexAI(imagen_prompt, bodyImageBase64, bodyMimeType)
-          .then(async (url) => {
-            if (!url) return null;
-            // Canvas로 원본 머리+얼굴 영역 복원
-            return restoreOriginalFace(
-              `data:image/jpeg;base64,${bodyImageBase64}`,
-              url,
-              "outfit",
-            );
+          .then((url) => {
+            if (url) setOutfitImageSynthesized(true);
+            return url;
           })
       : generateOutfitImageVertexAI(modelOutfitPrompt)
     )
@@ -2816,6 +2814,7 @@ export default function App() {
               fashionIcon={theme.fashionIcon}
               imageUrl={outfitImageUrl}
               imageLoading={outfitImageLoading}
+              synthesized={outfitImageSynthesized}
             />
 
             {/* Layer 3 — 아이템 (개별 이미지 그리드) */}

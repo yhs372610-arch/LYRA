@@ -912,18 +912,19 @@ export const generateOutfitImage = onRequest(
     // 전신 사진이 있으면 → 사용자 사진에 패션 합성
     if (bodyImageBase64 && bodyMimeType) {
       const editInstruction =
-        `Task: clothing-only edit for a fashion lookbook. ` +
-        `Apply this outfit: ${prompt}. ` +
-        `ABSOLUTE PROHIBITIONS — you must NOT change any of the following: ` +
-        `(1) the person's face, including eyelids, eye shape, nose, jaw, or skin tone; ` +
-        `(2) apply NO beauty filter, NO skin retouching, NO face slimming; ` +
-        `(3) hair style or hair color; ` +
-        `(4) body proportions or pose; ` +
-        `(5) background or lighting direction. ` +
-        `The ONLY region you may modify is the clothing and accessories (top, bottom, shoes, bag, etc.). ` +
-        `Show the complete outfit from head to toe — shoes and floor fully visible. ` +
-        `Treat everything above the collarbone as a protected, pixel-accurate mask. ` +
-        `Output: photorealistic, same composition as original, natural look.`;
+        `You are editing a single photograph. Output ONE edited photo — not a collage, not a split view, not a before/after comparison. Output only the finished result.\n\n` +
+        `EDIT TASK: In this photo, replace ONLY the clothing and accessories with this outfit: ${prompt}.\n\n` +
+        `WHAT TO CHANGE:\n` +
+        `- Top, bottom, outerwear, shoes, bag, accessories — replace completely with the specified outfit.\n` +
+        `- Keep the full body visible from head to toe, including shoes and floor.\n\n` +
+        `WHAT NOT TO CHANGE (pixel-accurate protection):\n` +
+        `- Face: eyelids, eye shape, nose, jaw, lips, skin tone — must be identical to the original.\n` +
+        `- No beauty filter, no skin retouching, no face slimming whatsoever.\n` +
+        `- Hair style and hair color must remain exactly the same.\n` +
+        `- Body proportions, pose, and stance must remain identical.\n` +
+        `- Background, lighting direction, and shadow must remain identical.\n` +
+        `- Image composition and framing must match the original exactly.\n\n` +
+        `Output: photorealistic, same aspect ratio as input, natural look.`;
 
       const editRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${geminiApiKey.value()}`, {
         method: "POST",
