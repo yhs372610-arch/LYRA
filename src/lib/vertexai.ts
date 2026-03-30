@@ -39,6 +39,7 @@ export async function generateOutfitImageVertexAI(
   hairActionPlan?: string,
   accessories?: string[],
   bangsPref?: string,
+  groomingTips?: { primary: string; secondary: string },
 ): Promise<string | null> {
   const res = await post<{ imageDataUrl: string | null }>("generateOutfitImage", {
     prompt,
@@ -47,6 +48,7 @@ export async function generateOutfitImageVertexAI(
     ...(hairActionPlan ? { hairActionPlan } : {}),
     ...(accessories?.length ? { accessories } : {}),
     ...(bangsPref && bangsPref !== "상관없음" ? { bangsPref } : {}),
+    ...(groomingTips ? { groomingTips } : {}),
   });
   return res.imageDataUrl;
 }

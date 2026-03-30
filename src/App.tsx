@@ -1670,11 +1670,12 @@ export default function App() {
           hair.action_plan,
           items.point_items,
           bangsPref,
+          groomingTips,
         ).then((url) => {
           if (url) setOutfitImageSynthesized(true);
           return url;
         })
-      : generateOutfitImageVertexAI(modelOutfitPrompt, undefined, undefined, undefined, undefined, items.point_items, bangsPref)
+      : generateOutfitImageVertexAI(modelOutfitPrompt, undefined, undefined, undefined, undefined, items.point_items, bangsPref, groomingTips)
     )
       .then((url) => { if (url) setOutfitImageUrl(url); return url ?? null; })
       .catch(() => null as string | null)
