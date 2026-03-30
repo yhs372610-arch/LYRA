@@ -933,6 +933,7 @@ export const generateHairImage = onRequest(
         `• If the current hair has no bangs and the target does, add bangs\n` +
         `• The new style must be clearly different from the current hair\n\n` +
         `WHAT NOT TO CHANGE:\n` +
+        (noDye ? "" : `• HAIR COLOR: keep the exact same hair color as the original. No bleaching, no dyeing, no lightening, no darkening — color must match the original pixel-accurately.\n`) +
         `• Background — every background pixel must remain exactly as in the original\n` +
         `• Camera angle and composition — do not alter\n` +
         `• Lighting — unchanged\n` +
@@ -1050,7 +1051,8 @@ export const generateOutfitImage = onRequest(
         ? ` Bangs (앞머리) are required — add them if not present.`
         : "";
       const hairInstruction = hairStyleName
-        ? `- Hairstyle: change to "${hairStyleName}"${hairActionPlan ? ` (${hairActionPlan})` : ""}.${bangsPrefInstruction} Apply this new hairstyle naturally on the person.`
+        ? `- Hairstyle: change ONLY the cut, length, texture, and waves to "${hairStyleName}"${hairActionPlan ? ` (${hairActionPlan})` : ""}.${bangsPrefInstruction} Apply this new hairstyle naturally on the person.\n` +
+          `  ⚠️ CRITICAL — HAIR COLOR: Do NOT change the hair color in ANY way. No bleaching, no dyeing, no lightening, no darkening. The hair color in the output must be PIXEL-IDENTICAL to the original photo.`
         : `- Hair style and hair color must remain exactly the same as the original.${bangsPrefInstruction}`;
 
       // 액세서리/아이템 지시 구성
@@ -1075,6 +1077,7 @@ export const generateOutfitImage = onRequest(
         (makeupInstruction ? `${makeupInstruction}` : "") +
         `- Keep the full body visible from head to toe, including shoes and floor.\n\n` +
         `WHAT NOT TO CHANGE (pixel-accurate protection):\n` +
+        `- HAIR COLOR: absolutely must not change. No bleaching, no dyeing, no lightening of any kind.\n` +
         `- Face structure: eye shape, nose, jaw — must be identical to the original.\n` +
         `- No face slimming, no skin retouching beyond the makeup applied above.\n` +
         `- Body proportions, pose, and stance must remain identical.\n` +
