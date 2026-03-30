@@ -1,5 +1,4 @@
-// GA4 이벤트 트래킹 유틸리티
-// index.html의 G-XXXXXXXXXX를 실제 Measurement ID로 교체하면 자동 활성화됩니다.
+// GA4 이벤트 트래킹 유틸리티 — Measurement ID: G-954JRYGB8M
 
 declare function gtag(...args: unknown[]): void;
 
