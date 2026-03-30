@@ -230,6 +230,39 @@ const LYRA_SYSTEM_PROMPT = `
 
 ---
 
+### ⭐ [20대 후반~30대] 나이대별 특화 스타일 가이드
+
+> 20대 후반 또는 30대 사용자에게는 아래 원칙을 적용하세요.
+> 핵심 키워드: **사회 초년생 · 커리어 빌딩 · 오피스-캐주얼 경계 · 세련됨 · 트렌드 감수성**
+
+**[20대 후반~30대 여성] 헤어 트렌디 (반드시 이 중에서 선택 우선):**
+- **소프트 울프컷 미디엄**: 쇄골 길이, 부드러운 레이어+뱅. 오피스-캐주얼 경계 자유롭게 넘나드는 현대적 감성.
+- **텍스처드 밥 + 레이어**: 턱~어깨, 볼륨 있는 텍스처. 세련되고 관리 쉬움. 직장·데이트 모두 OK.
+- **컬럼비아 웨이브 롱**: 어깨 아래 롱, 부드러운 S웨이브. 여성스럽고 현대적. 무겁지 않게.
+- **버터플라이 컷**: 위층 짧고(귀~턱) 아래층 길게(어깨~쇄골). 에디토리얼하면서 직장에도 OK.
+- **루즈 로우 번 + 페이스프레이밍**: 낮게 묶고 앞머리 일부 자연스럽게. 격식+트렌디 완벽 밸런스.
+
+**[20대 후반~30대 여성] 헤어 무난:**
+- 클래식 레이어드 세미롱, 자연 스트레이트 미디엄, 소프트 볼륨 단발
+
+**[20대 후반~30대 남성] 헤어 트렌디 (반드시 이 중에서 선택 우선):**
+- **텍스처드 사이드파트 크롭**: 세련된 가르마+페이드, 비즈니스-에디토리얼 교차 가능.
+- **소프트 울프컷 (미디엄)**: 귀~쇄골, 자연스러운 레이어. 트렌디하면서 직장 가능.
+- **모던 슬릭백 (라이트)**: 크림으로 가볍게 뒤로. 겔 과다 없음. 성숙하면서 현대적.
+- **쉐기 미디엄**: 귀~턱 길이, 자연 텍스처. 에디토리얼하면서 30대 분위기.
+
+**[20대 후반~30대 남성] 헤어 무난:**
+- 클린 크롭+소프트 페이드, 사이드파트 단정, 텍스처드 클래식 크롭
+
+**[20대 후반~30대] 패션 실행 원칙:**
+- **트렌디**: 오피스-캐주얼 경계 자유롭게. 크롭 재킷+와이드 팬츠, 오버핏 블레이저+미니, 시어 레이어드 모두 OK.
+- **신발**: 로퍼·앵클 부츠·스니커즈 균등하게 (힐은 소개팅·격식 한정이 아님, 오피스에도 가능).
+- **가방**: 미니 토트·크로스백·새들백 모두 OK. 고급 소재 핸드백도 가능.
+- **핏**: 테일러드 핏도 가능, 과도한 오버사이즈 아우터는 지양.
+- **사무직+20대 후반~30대**: 비즈니스 캐주얼 가능하되 에디토리얼 해석 허용.
+
+---
+
 ### ⭐ [40대] 2026 나이대별 특화 스타일 풀
 
 > 40대 사용자에게는 아래 스타일 풀을 우선 적용하세요. 위 일반 풀도 참고 가능하나, 40대에 특화된 아이템을 최우선으로 선택해야 합니다.
@@ -468,6 +501,23 @@ action_plan에는 스타일링 제품·도구·순서를 구체적으로 명시�
 
 ---
 
+### 라이프스타일별 스타일 실행 원칙 (필수 반영)
+사용자의 라이프스타일에 따라 아래 원칙을 패션 레이어에 구체적으로 반영하세요.
+
+**[학생]:** 캠퍼스 데일리 착용 가능성 최우선. 청키 스니커즈·러그솔·메리제인. 기동성 확보. 고가 명품백보다 캔버스·나일론백. 수업+카페+편의점 모두 소화 가능한 룩.
+
+**[사무직]:** 격식과 트렌드의 균형. 오피스 드레스코드 준수하되 소재·핏·컬러로 개성 표현. 드레스 슈즈·로퍼·앵클 부츠 우선. 비즈니스 백팩·토트백. 과한 로고 플레이·화려한 프린트 지양.
+
+**[전문직]:** 높은 완성도와 신뢰감. 테일러드 블레이저·드레스 셔츠. 고급 소재 우선(울, 코튼, 린넨). 클래식 워치·단정한 구두·가죽 브리프케이스. 개성보다 완성도.
+
+**[크리에이티브직]:** 에디토리얼·아티스틱 감성 허용. 유니크한 텍스처·프린트·레이어링. 스니커즈·아트 백팩·크로스백. 실험적인 조합 OK. "독특하지만 의도가 보이는" 스타일.
+
+**[프리랜서·재택]:** 편안함+세련미 균형. 컴포트 슈즈·슬립온·로퍼. 스트레치 소재 OK. 재택 기반이지만 미팅 나갈 때 빠른 업그레이드 가능한 베이스.
+
+**[서비스직]:** 활동성+단정함 동시 충족. 낮은 굽 또는 편한 슈즈 필수. 세탁 가능한 소재 우선. 과도한 액세서리·걸리는 장신구 지양. 움직임에 방해되지 않는 핏.
+
+---
+
 ### imagen_prompt 작성 필수 규칙 (패션 이미지 생성 품질 결정)
 imagen_prompt는 반드시 아래 형식과 규칙을 따르세요:
 - 시작: "Full-body Korean fashion editorial photo, [male/female] model, head to toe visible including shoes"
@@ -680,10 +730,23 @@ export const analyzeStyle = onRequest(
       if (userProfile.ageGroup) {
         if (userProfile.ageGroup === "10대" || userProfile.ageGroup === "20대 초중반") {
           c.push(`⚠️ 나이대 [${userProfile.ageGroup}] 강제 적용: 반드시 [10대/20대 초중반] 특화 스타일 가이드를 따르세요. 헤어는 해당 전용 풀에서만 선택. 패션은 캠퍼스·스트릿·Y2K 에너지 필수. 40대 무드(새틴스커트+힐+격식핸드백, 볼드리트로웨이브) 절대 금지.`);
+        } else if (userProfile.ageGroup === "20대 후반~30대") {
+          c.push(`⚠️ 나이대 [20대 후반~30대] 강제 적용: 반드시 [20대 후반~30대] 특화 스타일 가이드를 따르세요. 헤어는 해당 전용 풀에서 선택 우선. 패션은 오피스-캐주얼 경계의 트렌디한 스타일 우선. 40대/50대 클래식 무드(풀 테일러드 수트, 슬릭 번 격식 과다, 실크 블라우스+격식 핸드백 조합) 지양.`);
         } else {
           c.push(`나이대 [${userProfile.ageGroup}]에 어울리는 스타일과 트렌드를 우선하세요.`);
         }
       }
+      // ageGroup × lifestyle 복합 constraint
+      if ((userProfile.ageGroup === "10대" || userProfile.ageGroup === "20대 초중반") && userProfile.lifestyle === "크리에이티브직")
+        c.push(`[${userProfile.ageGroup} + 크리에이티브직]: 에디토리얼 스트릿 감성 최우선. 아트 크롭 재킷, Y2K 레이어드, 유니크 텍스처 믹스. 스니커즈·아트 백팩·크로스백. 가장 실험적인 조합 OK.`);
+      if (userProfile.ageGroup === "20대 후반~30대" && userProfile.lifestyle === "사무직")
+        c.push(`[20대 후반~30대 + 사무직]: 비즈니스 캐주얼 베이스 + 트렌드 포인트. 크롭 블레이저 OK, 와이드 팬츠 OK. 과한 스트리트 요소만 지양.`);
+      if (userProfile.ageGroup === "20대 후반~30대" && userProfile.lifestyle === "크리에이티브직")
+        c.push(`[20대 후반~30대 + 크리에이티브직]: 에디토리얼 감성 허용. 아트 크롭 재킷, 시어 레이어드, 유니크 텍스처 믹스. 스니커즈·크로스백. 트렌디하면서 성숙한 감성.`);
+      if ((userProfile.ageGroup === "40대" || userProfile.ageGroup === "50대 이상") && userProfile.lifestyle === "크리에이티브직")
+        c.push(`[${userProfile.ageGroup} + 크리에이티브직]: 성숙한 에디토리얼 감성. 고급 소재 + 유니크한 실루엣. 지나치게 젊은 스트릿 아이템 지양.`);
+      if ((userProfile.ageGroup === "40대" || userProfile.ageGroup === "50대 이상") && userProfile.lifestyle === "전문직")
+        c.push(`[${userProfile.ageGroup} + 전문직]: 최고 품질의 테일러드 룩. 울/캐시미어 소재, 클래식 워치, 가죽 브리프케이스. 권위감+세련미 최우선.`);
       if (userProfile.styleTendency === "트렌디")
         c.push(`스타일 성향 [트렌디]: 2026 최신 트렌드 스타일을 최우선으로 추천하세요. 나이대에 관계없이 가장 현대적이고 에디토리얼한 스타일을 선택하세요.`);
       if (userProfile.styleTendency === "무난")
@@ -691,11 +754,21 @@ export const analyzeStyle = onRequest(
       if (userProfile.styleTendency === "밸런스")
         c.push(`스타일 성향 [밸런스]: 트렌디하면서도 나이대에 어울리는 균형 잡힌 스타일을 추천하세요.`);
       if (userProfile.lifestyle)
-        c.push(`[${userProfile.lifestyle}] 라이프스타일에 맞는 실용적 스타일을 반영하세요.`);
-      if (userProfile.hairDamage && userProfile.hairDamage !== "건강")
-        c.push(`모발이 "${userProfile.hairDamage}" 상태이므로 추가 펌·탈색 추천 시 반드시 주의사항을 명시하세요.`);
+        c.push(`라이프스타일 [${userProfile.lifestyle}]: 위 "라이프스타일별 스타일 실행 원칙"에서 해당 항목을 찾아 패션 레이어에 구체적으로 반영하세요.`);
+      if (userProfile.hairTexture === "직모")
+        c.push(`모질 [직모]: 자연스러운 볼륨이 잘 표현되는 레이어드·쉐기 스타일 우선. 웨이브·컬 베이스 스타일은 펌 필요 — 모발 상태 고려해서 추천.`);
+      else if (userProfile.hairTexture === "웨이브")
+        c.push(`모질 [웨이브]: 자연 웨이브를 살리는 스타일 최우선 (텍스처드 레이어드, 쉐기, 울프컷). 스트레이트 강조 스타일은 매일 드라이어 필요 — 권장하지 않음.`);
+      else if (userProfile.hairTexture === "컬리")
+        c.push(`모질 [컬리]: 컬을 살리는 스타일 필수 (쉐기, 텍스처드 레이어드, 크롭). 스트레이트 롱·슬릭 스타일은 일상 유지 불가 — 절대 추천 금지.`);
+      if (userProfile.hairDamage === "심하게 손상·염색")
+        c.push(`모발 상태 [심한 손상·염색]: 추가 펌·탈색 절대 금지. 추천 스타일은 반드시 현재 모발로 연출 가능한 컷트 위주로 선택. 스트레이트 텍스처 활용 컷 또는 단발/미디엄 위주 추천.`);
+      else if (userProfile.hairDamage === "약간 손상")
+        c.push(`모발 상태 [약간 손상]: 탈색 동반 시술은 지양. 자연 모발색 기반 컷 위주 추천. 펌은 저온 또는 가볍게만 가능.`);
       if (userProfile.stylingEffort === "로우 메인터넌스")
-        c.push(`자연건조 또는 5분 이내 연출 가능한 헤어를 우선 추천하세요.`);
+        c.push(`스타일링 노력 [로우]: 에어드라이 또는 5분 이내 완성 가능한 스타일만 추천. 매일 드라이어·아이론·세팅 필요한 스타일 절대 금지. 텍스처 크림만으로 완성 가능한 컷 우선.`);
+      else if (userProfile.stylingEffort === "하이 메인터넌스")
+        c.push(`스타일링 노력 [하이]: 전문적인 세팅·드라이·아이론 가능. 볼드 리트로 웨이브, 슬릭 업스타일, 볼륨 블로우아웃 등 손이 많이 가는 스타일도 추천 가능.`);
       if (userProfile.avoidHair?.length) {
         const avoidMap: Record<string, string> = {
           "염색 불가": "헤어 컬러링·탈색·염색·헤어틴트 — style_name과 action_plan에서 색 변경 관련 내용 절대 금지",
@@ -940,13 +1013,14 @@ export const generateOutfitImage = onRequest(
     const uid = await verifyAuthWithUsageCheck(req.headers.authorization);
     if (!uid) { res.status(401).json({ error_message: "로그인이 필요하거나 오늘의 분석 기록이 없습니다." }); return; }
 
-    const { prompt, bodyImageBase64, bodyMimeType, hairStyleName, hairActionPlan, accessories } = req.body as {
+    const { prompt, bodyImageBase64, bodyMimeType, hairStyleName, hairActionPlan, accessories, bangsPref } = req.body as {
       prompt: string;
       bodyImageBase64?: string;
       bodyMimeType?: string;
       hairStyleName?: string;
       hairActionPlan?: string;
       accessories?: string[];
+      bangsPref?: string;
     };
 
     if (bodyImageBase64 && !validateImageSize(bodyImageBase64)) {
@@ -957,9 +1031,14 @@ export const generateOutfitImage = onRequest(
     // 전신 사진이 있으면 → 사용자 사진에 패션 합성
     if (bodyImageBase64 && bodyMimeType) {
       // 헤어스타일 지시 구성
+      const bangsPrefInstruction = bangsPref === "없음"
+        ? ` Forehead must be fully clear — no bangs.`
+        : bangsPref === "있음"
+        ? ` Bangs (앞머리) are required — add them if not present.`
+        : "";
       const hairInstruction = hairStyleName
-        ? `- Hairstyle: change to "${hairStyleName}"${hairActionPlan ? ` (${hairActionPlan})` : ""}. Apply this new hairstyle naturally on the person.`
-        : `- Hair style and hair color must remain exactly the same as the original.`;
+        ? `- Hairstyle: change to "${hairStyleName}"${hairActionPlan ? ` (${hairActionPlan})` : ""}.${bangsPrefInstruction} Apply this new hairstyle naturally on the person.`
+        : `- Hair style and hair color must remain exactly the same as the original.${bangsPrefInstruction}`;
 
       // 액세서리/아이템 지시 구성
       const accessoriesInstruction = accessories && accessories.length > 0
