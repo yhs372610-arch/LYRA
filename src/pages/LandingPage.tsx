@@ -1,16 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Camera,
-  Sparkles,
-  Star,
-  Shield,
   Check,
   ArrowRight,
   Palette,
   Scissors,
   ShoppingBag,
   ChevronRight,
-  Lock,
 } from "lucide-react";
 
 // ── 섹션 등장 애니메이션 훅 ──────────────────────────────────────────────────
@@ -48,514 +44,703 @@ export default function LandingPage() {
     window.location.href = "/app";
   };
 
-  // section refs
-  const proofRef = useReveal();
-  const howRef = useReveal();
-  const featRef = useReveal();
-  const privacyRef = useReveal();
-  const ctaRef = useReveal();
+  // 섹션 refs
+  const refProof = useReveal();
+  const refHow = useReveal();
+  const refFeatures = useReveal();
+  const refCta = useReveal();
 
   return (
-    <div
-      style={{ fontFamily: "'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif", wordBreak: "keep-all" }}
-      className="bg-[#080810] text-white min-h-screen overflow-x-hidden"
-    >
-      {/* ── 커스텀 CSS ────────────────────────────────────────────────────── */}
+    <div style={{ fontFamily: "'Pretendard', -apple-system, sans-serif", wordBreak: "keep-all", backgroundColor: "#F7F4EF", color: "#1C1C1E" }}>
       <style>{`
+        /* ── LYRA Editorial Design System ── */
+
+        /* 타이포그래피 */
+        .display-text {
+          font-size: clamp(44px, 7.5vw, 88px);
+          font-weight: 900;
+          letter-spacing: -0.03em;
+          line-height: 1.05;
+          color: #1C1C1E;
+        }
+        .editorial-label {
+          font-size: 11px;
+          font-weight: 600;
+          letter-spacing: 0.18em;
+          text-transform: uppercase;
+          color: #6B6560;
+        }
+        .gold-text { color: #C9A96E; }
+
+        /* 버튼 — gradient 완전 제거 */
+        .primary-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          background: #1C1C1E;
+          color: #F7F4EF;
+          border: none;
+          border-radius: 4px;
+          padding: 16px 32px;
+          font-size: 15px;
+          font-weight: 700;
+          letter-spacing: 0.02em;
+          cursor: pointer;
+          transition: background 0.22s ease, transform 0.15s ease;
+          text-decoration: none;
+        }
+        .primary-btn:hover {
+          background: #C9A96E;
+          transform: translateY(-1px);
+        }
+        .secondary-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          background: transparent;
+          color: #1C1C1E;
+          border: 1px solid #C4B8A8;
+          border-radius: 4px;
+          padding: 16px 32px;
+          font-size: 15px;
+          font-weight: 600;
+          cursor: pointer;
+          transition: border-color 0.2s ease, color 0.2s ease;
+          text-decoration: none;
+        }
+        .secondary-btn:hover {
+          border-color: #1C1C1E;
+        }
+
+        /* 카드 — glass-morphism 제거 */
+        .editorial-card {
+          background: #FFFFFF;
+          border: 1px solid #E8E4DC;
+          border-radius: 4px;
+          padding: 36px;
+          transition: border-color 0.2s ease, transform 0.2s ease;
+        }
+        .editorial-card:hover {
+          border-color: #C9A96E;
+          transform: translateY(-2px);
+        }
+
+        /* NAV */
+        .nav-clean {
+          background: rgba(247, 244, 239, 0.92);
+          backdrop-filter: blur(16px);
+          -webkit-backdrop-filter: blur(16px);
+          border-bottom: 1px solid #E8E4DC;
+        }
+
+        /* 구분선 */
+        .section-divider {
+          width: 100%;
+          height: 1px;
+          background: #C4B8A8;
+        }
+        .gold-line-v {
+          width: 1px;
+          background: linear-gradient(to bottom, transparent, #C9A96E 30%, #C9A96E 70%, transparent);
+        }
+        .gold-line-h {
+          height: 1px;
+          background: linear-gradient(to right, transparent, #C9A96E, transparent);
+        }
+
+        /* 애니메이션 — bounce/float 제거, ease-out 절제 */
         @keyframes fadeUp {
-          from { opacity: 0; transform: translateY(36px); }
+          from { opacity: 0; transform: translateY(24px); }
           to   { opacity: 1; transform: translateY(0); }
         }
-        @keyframes float {
-          0%,100% { transform: translateY(0px) rotate(0deg); }
-          33%      { transform: translateY(-14px) rotate(1deg); }
-          66%      { transform: translateY(-6px) rotate(-1deg); }
-        }
-        @keyframes arrowPulse {
-          0%,100% { transform: translateX(0); }
-          50%     { transform: translateX(5px); }
-        }
-        @keyframes orbPulse {
-          0%,100% { transform: scale(1); opacity: 0.55; }
-          50%     { transform: scale(1.08); opacity: 0.75; }
-        }
-        @keyframes shimmer {
-          0%   { background-position: -200% center; }
-          100% { background-position: 200% center; }
-        }
-        @keyframes badgePop {
-          from { opacity:0; transform: scale(0.7) translateY(8px); }
-          to   { opacity:1; transform: scale(1) translateY(0); }
-        }
-
-        .fade-up-1 { opacity:0; animation: fadeUp .8s cubic-bezier(.34,1.56,.64,1) .1s forwards; }
-        .fade-up-2 { opacity:0; animation: fadeUp .8s cubic-bezier(.34,1.56,.64,1) .25s forwards; }
-        .fade-up-3 { opacity:0; animation: fadeUp .8s cubic-bezier(.34,1.56,.64,1) .4s forwards; }
-        .fade-up-4 { opacity:0; animation: fadeUp .8s cubic-bezier(.34,1.56,.64,1) .55s forwards; }
-        .fade-up-5 { opacity:0; animation: fadeUp .8s cubic-bezier(.34,1.56,.64,1) .7s forwards; }
-
-        .float-card { animation: float 6s ease-in-out infinite; }
-        .arrow-anim { animation: arrowPulse 1.4s ease-in-out infinite; }
-
-        .gradient-text {
-          background: linear-gradient(135deg, #c084fc 0%, #f472b6 50%, #fb923c 100%);
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          background-clip: text;
-        }
-        .gradient-btn {
-          background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
-          transition: all 0.35s cubic-bezier(.34,1.56,.64,1);
-          position: relative;
-          overflow: hidden;
-        }
-        .gradient-btn::after {
-          content: '';
-          position: absolute;
-          inset: 0;
-          background: linear-gradient(135deg, #a78bfa, #f472b6, #8b5cf6);
-          opacity: 0;
-          transition: opacity 0.3s;
-        }
-        .gradient-btn:hover { transform: scale(1.04) translateY(-2px); box-shadow: 0 0 35px rgba(139,92,246,.55); }
-        .gradient-btn:hover::after { opacity: 1; }
-        .gradient-btn > span { position: relative; z-index: 1; }
-
-        .ghost-btn {
-          border: 1px solid rgba(255,255,255,.2);
-          background: rgba(255,255,255,.05);
-          backdrop-filter: blur(8px);
-          transition: all 0.3s cubic-bezier(.34,1.56,.64,1);
-        }
-        .ghost-btn:hover { border-color: rgba(168,139,250,.6); background: rgba(139,92,246,.15); transform: translateY(-2px); }
-
-        .glass-card {
-          background: rgba(255,255,255,.04);
-          backdrop-filter: blur(16px);
-          border: 1px solid rgba(255,255,255,.08);
-          transition: all 0.35s cubic-bezier(.34,1.56,.64,1);
-        }
-        .glass-card:hover { border-color: rgba(139,92,246,.4); background: rgba(139,92,246,.07); transform: translateY(-4px); box-shadow: 0 16px 48px rgba(139,92,246,.15); }
-
-        .double-bezel {
-          background: rgba(255,255,255,.04);
-          backdrop-filter: blur(16px);
-          border: 1px solid rgba(255,255,255,.14);
-          box-shadow: inset 0 0 0 1px rgba(139,92,246,.18), 0 24px 64px rgba(0,0,0,.6);
-        }
-
-        .nav-glass {
-          background: rgba(8,8,16,.85);
-          backdrop-filter: blur(24px);
-          border-bottom: 1px solid rgba(255,255,255,.07);
-        }
-
-        .orb {
-          border-radius: 50%;
-          filter: blur(80px);
-          animation: orbPulse 5s ease-in-out infinite;
-          pointer-events: none;
-        }
+        .fade-up-1 { animation: fadeUp 0.7s ease-out 0.1s both; }
+        .fade-up-2 { animation: fadeUp 0.7s ease-out 0.25s both; }
+        .fade-up-3 { animation: fadeUp 0.7s ease-out 0.4s both; }
+        .fade-up-4 { animation: fadeUp 0.7s ease-out 0.55s both; }
+        .fade-up-5 { animation: fadeUp 0.7s ease-out 0.7s both; }
 
         .section-reveal {
           opacity: 0;
-          transform: translateY(44px);
-          transition: opacity 0.9s cubic-bezier(.34,1.56,.64,1), transform 0.9s cubic-bezier(.34,1.56,.64,1);
+          transform: translateY(28px);
+          transition: opacity 0.75s ease-out, transform 0.75s ease-out;
         }
-        .section-reveal.visible { opacity: 1; transform: translateY(0); }
+        .section-reveal.visible {
+          opacity: 1;
+          transform: translateY(0);
+        }
 
-        .badge-pop { animation: badgePop .5s cubic-bezier(.34,1.56,.64,1) forwards; }
-        .badge-pop-d1 { opacity:0; animation: badgePop .5s cubic-bezier(.34,1.56,.64,1) .8s forwards; }
-        .badge-pop-d2 { opacity:0; animation: badgePop .5s cubic-bezier(.34,1.56,.64,1) 1.1s forwards; }
-        .badge-pop-d3 { opacity:0; animation: badgePop .5s cubic-bezier(.34,1.56,.64,1) 1.4s forwards; }
-        .badge-pop-d4 { opacity:0; animation: badgePop .5s cubic-bezier(.34,1.56,.64,1) 1.7s forwards; }
+        /* 결과 목업 카드 */
+        .mock-frame {
+          background: #FFFFFF;
+          border: 1px solid #C4B8A8;
+          border-radius: 2px;
+          overflow: hidden;
+          box-shadow: 0 12px 40px rgba(28, 28, 30, 0.08);
+        }
 
-        .feature-row:nth-child(even) { flex-direction: row-reverse; }
-        @media (max-width: 768px) { .feature-row { flex-direction: column !important; } }
+        /* 다크 섹션 내부 텍스트 */
+        .dark-section { background: #1C1C1E; }
+        .dark-section .editorial-label { color: #6B6560; }
+        .dark-section .gold-text { color: #C9A96E; }
+
+        /* How It Works 아이콘 */
+        .step-icon-wrap {
+          width: 52px;
+          height: 52px;
+          border-radius: 4px;
+          background: rgba(28, 28, 30, 0.07);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+
+        /* 기능 아이콘 (다크 섹션) */
+        .feature-icon-wrap {
+          width: 44px;
+          height: 44px;
+          border-radius: 4px;
+          background: rgba(201, 169, 110, 0.15);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+
+        /* 결과 배지 */
+        .result-badge {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          background: #F7F4EF;
+          border: 1px solid #C4B8A8;
+          border-radius: 2px;
+          padding: 6px 10px;
+          font-size: 11px;
+          font-weight: 600;
+          color: #1C1C1E;
+          white-space: nowrap;
+        }
+
+        /* 아바타 스택 */
+        .avatar-stack { display: flex; }
+        .avatar-stack span {
+          width: 28px;
+          height: 28px;
+          border-radius: 50%;
+          border: 2px solid #F7F4EF;
+          margin-left: -8px;
+          font-size: 12px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .avatar-stack span:first-child { margin-left: 0; }
+
+        /* 다크 섹션 버티컬 divider */
+        .feature-divider {
+          width: 1px;
+          background: rgba(201, 169, 110, 0.25);
+          align-self: stretch;
+        }
+
+        /* 프로세스 스텝 */
+        .process-step {
+          display: flex;
+          align-items: flex-start;
+          gap: 12px;
+        }
+        .process-num {
+          width: 24px;
+          height: 24px;
+          border-radius: 50%;
+          border: 1px solid #C9A96E;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 11px;
+          font-weight: 700;
+          color: #C9A96E;
+          flex-shrink: 0;
+          margin-top: 1px;
+        }
+
+        /* 체크리스트 */
+        .check-item {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 14px;
+          color: #6B6560;
+        }
+        .check-dot {
+          width: 18px;
+          height: 18px;
+          border-radius: 50%;
+          background: rgba(201, 169, 110, 0.2);
+          border: 1px solid #C9A96E;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
       `}</style>
 
-      {/* ── 1. 플로팅 글래스 NAV ─────────────────────────────────────────── */}
-      <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? "nav-glass" : ""}`}>
-        <div className="max-w-6xl mx-auto px-5 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="text-xl font-black tracking-tight gradient-text">✦ LYRA</span>
-            <span className="hidden sm:block text-xs text-white/30 font-medium ml-1">AI 스타일리스트</span>
+      {/* ── NAV ──────────────────────────────────────────────────────────────── */}
+      <nav
+        style={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 100 }}
+        className={scrolled ? "nav-clean" : ""}
+      >
+        <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 24px", height: 64, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          {/* 로고 */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+            <span style={{ fontSize: 22, fontWeight: 900, letterSpacing: "-0.03em", color: "#1C1C1E", lineHeight: 1 }}>LYRA</span>
+            <span className="editorial-label" style={{ fontSize: 9 }}>AI STYLE CONSULTANT</span>
           </div>
-          <button
-            onClick={goToApp}
-            className="gradient-btn text-white text-sm font-semibold px-5 py-2.5 rounded-full flex items-center gap-1.5"
-          >
-            <span>무료로 시작하기</span>
-            <span className="arrow-anim"><ArrowRight size={14} /></span>
+
+          {/* CTA */}
+          <button className="primary-btn" onClick={goToApp} style={{ padding: "10px 22px", fontSize: 13 }}>
+            시작하기
+            <ChevronRight size={14} />
           </button>
         </div>
       </nav>
 
-      {/* ── 2. HERO ───────────────────────────────────────────────────────── */}
-      <section className="relative min-h-screen flex flex-col items-center justify-center px-5 pt-24 pb-20 text-center overflow-hidden">
-        {/* 배경 orb */}
-        <div className="orb absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-purple-600/25" style={{ animationDelay: "0s" }} />
-        <div className="orb absolute bottom-1/3 right-1/4 w-[400px] h-[400px] bg-pink-600/20" style={{ animationDelay: "2s" }} />
-        <div className="orb absolute top-1/2 left-1/2 w-[300px] h-[300px] bg-violet-700/15" style={{ animationDelay: "1s" }} />
+      {/* ── HERO — 에디토리얼 스플릿 ─────────────────────────────────────────── */}
+      <section style={{ paddingTop: 120, paddingBottom: 80, minHeight: "100vh", display: "flex", alignItems: "center" }}>
+        <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 24px", width: "100%" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 64, alignItems: "center" }}
+               className="hero-grid">
 
-        {/* 배지 */}
-        <div className="fade-up-1 mb-6">
-          <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold text-purple-300 border border-purple-500/30 bg-purple-500/10 backdrop-blur-sm">
-            <Sparkles size={12} />
-            퍼스널 컬러 · 헤어 · 패션 · 아이템 — 4가지 AI 분석
-          </span>
-        </div>
+            {/* 좌측 텍스트 */}
+            <div>
+              <p className="editorial-label fade-up-1" style={{ marginBottom: 24 }}>
+                AI STYLE CONSULTANT · 2026
+              </p>
 
-        {/* 헤드라인 */}
-        <h1 className="fade-up-2 text-4xl sm:text-5xl md:text-7xl font-black leading-tight tracking-tight mb-6 max-w-4xl">
-          나보다 나를 더 잘 아는<br />
-          <span className="gradient-text">AI 스타일리스트,</span><br />
-          LYRA.
-        </h1>
+              <h1 className="display-text fade-up-2" style={{ marginBottom: 28 }}>
+                당신만을 위한<br />
+                스타일리스트가<br />
+                <span className="gold-text">생겼습니다.</span>
+              </h1>
 
-        {/* 서브카피 */}
-        <p className="fade-up-3 text-base sm:text-xl text-white/55 max-w-xl mb-10 leading-relaxed font-medium">
-          단 한 장의 사진으로<br className="sm:hidden" /> 당신의 인생 스타일을 찾으세요.
-          <br />퍼스널 컬러부터 헤어 합성까지, 30초 안에.
-        </p>
+              <p className="fade-up-3" style={{ fontSize: 17, lineHeight: 1.75, color: "#6B6560", marginBottom: 36, maxWidth: 420 }}>
+                퍼스널 컬러부터 헤어 합성까지.<br />
+                사진 한 장으로 에디토리얼 수준의<br />스타일 분석을 경험해보세요.
+              </p>
 
-        {/* CTA 버튼 */}
-        <div className="fade-up-4 flex flex-col sm:flex-row gap-3 items-center">
-          <button
-            onClick={goToApp}
-            className="gradient-btn text-white font-bold text-base px-8 py-4 rounded-2xl flex items-center gap-2 shadow-lg"
-          >
-            <span>무료로 시작하기</span>
-            <span className="arrow-anim"><ArrowRight size={18} /></span>
-          </button>
-          <button
-            onClick={goToApp}
-            className="ghost-btn text-white/80 font-semibold text-base px-8 py-4 rounded-2xl flex items-center gap-2"
-          >
-            <Sparkles size={16} className="text-purple-400" />
-            샘플 결과 보기
-          </button>
-        </div>
+              <div className="fade-up-4" style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 36 }}>
+                <button className="primary-btn" onClick={goToApp}>
+                  무료로 시작하기
+                  <ArrowRight size={16} />
+                </button>
+                <button className="secondary-btn" onClick={goToApp}>
+                  결과 미리보기
+                </button>
+              </div>
 
-        {/* 소셜 프루프 */}
-        <div className="fade-up-5 mt-10 flex items-center gap-2 text-sm text-white/35">
-          <div className="flex -space-x-2">
-            {["#a78bfa","#f472b6","#34d399","#60a5fa","#fbbf24"].map((c, i) => (
-              <div key={i} className="w-7 h-7 rounded-full border-2 border-[#080810]" style={{ background: c }} />
-            ))}
-          </div>
-          <span>이미 <strong className="text-white/60">1,200+명</strong>이 나만의 스타일을 발견했어요</span>
-        </div>
-
-        {/* 스크롤 힌트 */}
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1 text-white/20 text-xs">
-          <div className="w-px h-12 bg-gradient-to-b from-transparent to-white/20" />
-          스크롤
-        </div>
-      </section>
-
-      {/* ── 3. VISUAL PROOF — Before / After ─────────────────────────────── */}
-      <section className="py-24 px-5">
-        <div ref={proofRef} className="section-reveal max-w-5xl mx-auto">
-          {/* 섹션 헤더 */}
-          <div className="text-center mb-16">
-            <p className="text-xs font-bold text-purple-400 tracking-widest uppercase mb-3">Visual Proof</p>
-            <h2 className="text-3xl sm:text-4xl font-black mb-4">
-              백 마디 말보다<br />
-              <span className="gradient-text">한 번의 변화</span>가 강력합니다
-            </h2>
-            <p className="text-white/45 text-base max-w-sm mx-auto">사진 한 장이 어떻게 달라지는지 직접 확인하세요</p>
-          </div>
-
-          {/* Before / After 카드 */}
-          <div className="flex flex-col md:flex-row items-center justify-center gap-6 md:gap-4">
-            {/* BEFORE 카드 */}
-            <div className="double-bezel rounded-3xl p-6 w-full max-w-xs text-center flex-shrink-0">
-              <p className="text-xs font-bold text-white/30 tracking-widest uppercase mb-4">Before</p>
-              {/* 얼굴 placeholder */}
-              <div className="relative mx-auto w-40 h-40 rounded-full overflow-hidden mb-5"
-                style={{ background: "linear-gradient(135deg, #1a1a2e, #16213e)" }}>
-                <div className="absolute inset-0 flex flex-col items-center justify-end pb-4">
-                  {/* 실루엣 */}
-                  <div className="w-12 h-12 rounded-full bg-white/10 mb-1" />
-                  <div className="w-20 h-10 rounded-t-full bg-white/8" />
+              {/* 소셜 증명 */}
+              <div className="fade-up-5" style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <div className="avatar-stack">
+                  {["#C8847A", "#7A8FA6", "#C9A96E", "#8FA3B8", "#B87470"].map((bg, i) => (
+                    <span key={i} style={{ background: bg, color: "#fff", fontSize: 11 }}>
+                      {["😊", "😎", "✨", "💄", "👗"][i]}
+                    </span>
+                  ))}
                 </div>
-                <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
-              </div>
-              <div className="space-y-2">
-                <div className="h-3 rounded-full bg-white/8 w-3/4 mx-auto" />
-                <div className="h-3 rounded-full bg-white/5 w-1/2 mx-auto" />
-              </div>
-              <p className="mt-4 text-sm text-white/25 font-medium">스타일 막막함 😶</p>
-            </div>
-
-            {/* 화살표 */}
-            <div className="flex items-center justify-center flex-shrink-0 my-2 md:my-0">
-              <div className="double-bezel rounded-full p-3">
-                <ArrowRight size={22} className="text-purple-400 arrow-anim" />
+                <p style={{ fontSize: 13, color: "#6B6560" }}>
+                  <strong style={{ color: "#1C1C1E" }}>1,200+명</strong>이 나만의 스타일을 발견했어요
+                </p>
               </div>
             </div>
 
-            {/* AFTER 카드 */}
-            <div className="double-bezel rounded-3xl p-6 w-full max-w-xs text-center flex-shrink-0 relative overflow-hidden">
-              {/* 그라디언트 glow */}
-              <div className="absolute -top-8 -right-8 w-36 h-36 rounded-full bg-purple-500/20 filter blur-3xl" />
-              <p className="text-xs font-bold text-purple-400 tracking-widest uppercase mb-4">After LYRA</p>
-              {/* 얼굴 — 컬러 버전 */}
-              <div className="relative mx-auto w-40 h-40 rounded-full overflow-hidden mb-5"
-                style={{ background: "linear-gradient(135deg, #4c1d95, #831843)" }}>
-                <div className="absolute inset-0 flex flex-col items-center justify-end pb-4">
-                  <div className="w-12 h-12 rounded-full bg-white/20 mb-1" />
-                  <div className="w-20 h-10 rounded-t-full bg-white/15" />
+            {/* 우측 — 앱 결과 목업 */}
+            <div style={{ position: "relative" }} className="hero-visual">
+              {/* 메인 목업 프레임 */}
+              <div className="mock-frame" style={{ padding: 20 }}>
+                {/* 앱 헤더 시뮬레이션 */}
+                <div style={{ borderBottom: "1px solid #E8E4DC", paddingBottom: 12, marginBottom: 16, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <div>
+                    <p style={{ fontSize: 18, fontWeight: 900, letterSpacing: "-0.03em", color: "#1C1C1E" }}>LYRA</p>
+                    <p style={{ fontSize: 9, fontWeight: 600, letterSpacing: "0.15em", textTransform: "uppercase", color: "#6B6560" }}>AI STYLE CONSULTANT</p>
+                  </div>
+                  <div style={{ width: 28, height: 28, borderRadius: "50%", background: "#C8847A", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12 }}>
+                    👤
+                  </div>
                 </div>
-                <div className="absolute inset-0 bg-gradient-to-t from-purple-900/50 to-transparent" />
-                <div className="absolute top-3 right-3 w-6 h-6 rounded-full bg-green-400 flex items-center justify-center">
-                  <Check size={12} className="text-white font-bold" strokeWidth={3} />
+
+                {/* 분석 결과 카드들 */}
+                <div>
+                  {/* 퍼스널 컬러 */}
+                  <div style={{ background: "#FDF8F2", border: "1px solid #E8E4DC", borderRadius: 8, padding: "12px 14px", marginBottom: 10 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                      <div style={{ width: 28, height: 28, borderRadius: 4, background: "#C9A96E", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <Palette size={14} color="#fff" />
+                      </div>
+                      <div>
+                        <p style={{ fontSize: 9, fontWeight: 600, letterSpacing: "0.12em", textTransform: "uppercase", color: "#6B6560" }}>PERSONAL COLOR</p>
+                        <p style={{ fontSize: 13, fontWeight: 700, color: "#1C1C1E" }}>여름 쿨 (Summer Cool)</p>
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      {["#A8C4D4", "#7FA8B8", "#C4D8E4", "#8FA3B8", "#B4CAD8"].map((c, i) => (
+                        <div key={i} style={{ width: 20, height: 20, borderRadius: "50%", background: c, border: "1px solid #E8E4DC" }} />
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 헤어 추천 */}
+                  <div style={{ background: "#F8F6F2", border: "1px solid #E8E4DC", borderRadius: 8, padding: "12px 14px", marginBottom: 10 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <div style={{ width: 28, height: 28, borderRadius: 4, background: "#7A8FA6", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <Scissors size={14} color="#fff" />
+                      </div>
+                      <div>
+                        <p style={{ fontSize: 9, fontWeight: 600, letterSpacing: "0.12em", textTransform: "uppercase", color: "#6B6560" }}>HAIRSTYLE</p>
+                        <p style={{ fontSize: 13, fontWeight: 700, color: "#1C1C1E" }}>버터플라이 컷 + 레이어</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 패션 추천 */}
+                  <div style={{ background: "#F8F6F2", border: "1px solid #E8E4DC", borderRadius: 8, padding: "12px 14px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                      <div style={{ width: 28, height: 28, borderRadius: 4, background: "#C8847A", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <ShoppingBag size={14} color="#fff" />
+                      </div>
+                      <div>
+                        <p style={{ fontSize: 9, fontWeight: 600, letterSpacing: "0.12em", textTransform: "uppercase", color: "#6B6560" }}>FASHION</p>
+                        <p style={{ fontSize: 13, fontWeight: 700, color: "#1C1C1E" }}>스트릿 대비 레이어드</p>
+                      </div>
+                    </div>
+                    <p style={{ fontSize: 11, color: "#6B6560", lineHeight: 1.5 }}>오버사이즈 크롭 재킷 · 와이드 데님 · 청키 스니커즈</p>
+                  </div>
                 </div>
               </div>
-              {/* 분석 배지들 */}
-              <div className="space-y-2">
-                <div className="badge-pop-d1 flex items-center justify-between px-3 py-1.5 rounded-xl bg-blue-500/20 border border-blue-400/30">
-                  <span className="text-xs text-blue-300 font-semibold">퍼스널 컬러</span>
-                  <span className="text-xs text-white font-bold">여름 쿨 ✓</span>
-                </div>
-                <div className="badge-pop-d2 flex items-center justify-between px-3 py-1.5 rounded-xl bg-purple-500/20 border border-purple-400/30">
-                  <span className="text-xs text-purple-300 font-semibold">얼굴형</span>
-                  <span className="text-xs text-white font-bold">달걀형 ✓</span>
-                </div>
-                <div className="badge-pop-d3 flex items-center justify-between px-3 py-1.5 rounded-xl bg-pink-500/20 border border-pink-400/30">
-                  <span className="text-xs text-pink-300 font-semibold">추천 헤어</span>
-                  <span className="text-xs text-white font-bold">레이어드 컷 ✓</span>
-                </div>
+
+              {/* 배지 오버레이 — 우상단 */}
+              <div className="result-badge" style={{ position: "absolute", top: -14, right: -14 }}>
+                <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#C9A96E" }} />
+                여름 쿨 분석 완료
               </div>
-              <div className="badge-pop-d4 mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-purple-500/40 bg-purple-500/15 text-xs font-black text-purple-300">
-                <Sparkles size={10} /> 나의 패션 DNA #SC-E-SL
+
+              {/* 배지 오버레이 — 좌하단 */}
+              <div className="result-badge" style={{ position: "absolute", bottom: -14, left: -14 }}>
+                <Check size={10} color="#C9A96E" />
+                헤어 합성 미리보기
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ── 4. HOW IT WORKS ───────────────────────────────────────────────── */}
-      <section className="py-24 px-5 relative">
-        <div className="orb absolute top-0 right-0 w-[400px] h-[400px] bg-pink-600/10" style={{ animationDelay: "1s" }} />
-        <div ref={howRef} className="section-reveal max-w-5xl mx-auto">
-          <div className="text-center mb-16">
-            <p className="text-xs font-bold text-pink-400 tracking-widest uppercase mb-3">How It Works</p>
-            <h2 className="text-3xl sm:text-4xl font-black mb-4">
-              딱 <span className="gradient-text">3단계</span>,<br />
-              30초면 충분해요
+      {/* Hero → Proof 구분선 */}
+      <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 24px" }}>
+        <div className="section-divider" />
+      </div>
+
+      {/* ── VISUAL PROOF ─────────────────────────────────────────────────────── */}
+      <section ref={refProof} className="section-reveal" style={{ padding: "96px 0", backgroundColor: "#EDE9E1" }}>
+        <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 24px" }}>
+          {/* 헤더 */}
+          <div style={{ marginBottom: 64, textAlign: "center" }}>
+            <p className="editorial-label" style={{ marginBottom: 16 }}>THE TRANSFORMATION</p>
+            <h2 style={{ fontSize: "clamp(32px, 5vw, 52px)", fontWeight: 900, letterSpacing: "-0.03em", lineHeight: 1.1 }}>
+              사진 한 장이<br /><span className="gold-text">스타일로.</span>
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {/* 3컬럼 그리드 */}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: 0, alignItems: "center" }}>
+            {/* Before */}
+            <div style={{ textAlign: "center" }}>
+              <div style={{ background: "#D4D0C8", border: "1px solid #C4B8A8", borderRadius: 2, padding: "40px 24px", marginBottom: 16 }}>
+                <div style={{ width: 80, height: 80, borderRadius: "50%", background: "#B8B4AC", margin: "0 auto 16px", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <Camera size={32} color="#8A8680" />
+                </div>
+                <p style={{ fontSize: 13, color: "#8A8680", fontWeight: 600 }}>사진 업로드</p>
+              </div>
+              <p className="editorial-label">BEFORE</p>
+            </div>
+
+            {/* 가운데 프로세스 */}
+            <div style={{ padding: "0 48px", display: "flex", flexDirection: "column", alignItems: "center", gap: 0, minWidth: 200 }}>
+              <div className="gold-line-v" style={{ height: 24 }} />
+
+              <div className="process-step" style={{ margin: "0 0 0 0", width: "100%" }}>
+                <div className="process-num">1</div>
+                <div>
+                  <p style={{ fontSize: 13, fontWeight: 700, color: "#1C1C1E", lineHeight: 1.3 }}>퍼스널 컬러 감지</p>
+                  <p style={{ fontSize: 11, color: "#6B6560", marginTop: 2 }}>4계절 분류 + 컬러 팔레트</p>
+                </div>
+              </div>
+
+              <div className="gold-line-v" style={{ height: 24 }} />
+
+              <div className="process-step" style={{ width: "100%" }}>
+                <div className="process-num">2</div>
+                <div>
+                  <p style={{ fontSize: 13, fontWeight: 700, color: "#1C1C1E", lineHeight: 1.3 }}>헤어 합성</p>
+                  <p style={{ fontSize: 11, color: "#6B6560", marginTop: 2 }}>내 사진에 직접 적용</p>
+                </div>
+              </div>
+
+              <div className="gold-line-v" style={{ height: 24 }} />
+
+              <div className="process-step" style={{ width: "100%" }}>
+                <div className="process-num">3</div>
+                <div>
+                  <p style={{ fontSize: 13, fontWeight: 700, color: "#1C1C1E", lineHeight: 1.3 }}>패션 스타일링</p>
+                  <p style={{ fontSize: 11, color: "#6B6560", marginTop: 2 }}>전신 사진 기반 합성</p>
+                </div>
+              </div>
+
+              <div className="gold-line-v" style={{ height: 24 }} />
+            </div>
+
+            {/* After */}
+            <div style={{ textAlign: "center" }}>
+              <div style={{ background: "#FFFFFF", border: "1px solid #C9A96E", borderRadius: 2, padding: "40px 24px", marginBottom: 16, position: "relative" }}>
+                <div style={{ width: 80, height: 80, borderRadius: "50%", background: "#C9A96E", margin: "0 auto 16px", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <span style={{ fontSize: 32 }}>✨</span>
+                </div>
+                <p style={{ fontSize: 13, color: "#1C1C1E", fontWeight: 700 }}>나만의 스타일 완성</p>
+                {/* 퍼스널컬러 배지 */}
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, justifyContent: "center", marginTop: 16 }}>
+                  {["퍼스널 컬러", "얼굴형", "헤어 추천", "패션 DNA"].map((tag) => (
+                    <span key={tag} style={{ fontSize: 10, fontWeight: 600, background: "#F7F4EF", border: "1px solid #C4B8A8", borderRadius: 2, padding: "3px 8px", color: "#6B6560" }}>
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <p className="editorial-label">AFTER</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── HOW IT WORKS ─────────────────────────────────────────────────────── */}
+      <section ref={refHow} className="section-reveal" style={{ padding: "96px 0", backgroundColor: "#F7F4EF" }}>
+        <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 24px" }}>
+          <div style={{ marginBottom: 64, textAlign: "center" }}>
+            <p className="editorial-label" style={{ marginBottom: 16 }}>HOW IT WORKS</p>
+            <h2 style={{ fontSize: "clamp(28px, 4vw, 44px)", fontWeight: 900, letterSpacing: "-0.03em", lineHeight: 1.1 }}>
+              3단계로 완성되는<br />나만의 스타일 리포트
+            </h2>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 24 }} className="how-grid">
             {[
               {
                 num: "01",
-                icon: <Camera size={28} className="text-purple-400" />,
+                icon: <Camera size={22} color="#1C1C1E" />,
                 title: "사진 업로드",
-                desc: "얼굴 사진 한 장만 있으면 충분해요. 전신 사진을 추가하면 패션 합성도 가능해요.",
-                color: "purple",
+                desc: "얼굴·상반신 사진 1장으로 시작하세요. 전신 사진을 추가하면 패션 합성까지 가능해요.",
+                accent: "#C9A96E",
               },
               {
                 num: "02",
-                icon: <Sparkles size={28} className="text-pink-400" />,
-                title: "AI 3-레이어 분석",
-                desc: "퍼스널 컬러·얼굴형·체형을 동시에 분석해 나에게 최적의 스타일을 찾아드려요.",
-                color: "pink",
+                icon: <Palette size={22} color="#1C1C1E" />,
+                title: "AI 분석",
+                desc: "퍼스널 컬러, 얼굴형, 체형을 분석하고 3-레이어 스타일 리포트를 생성해요.",
+                accent: "#C9A96E",
               },
               {
                 num: "03",
-                icon: <Star size={28} className="text-amber-400" />,
-                title: "나만의 스타일 완성",
-                desc: "추천 헤어를 내 사진에 AI로 합성하고, 어울리는 패션과 아이템을 확인하세요.",
-                color: "amber",
+                icon: <ShoppingBag size={22} color="#1C1C1E" />,
+                title: "스타일 완성",
+                desc: "헤어 합성 이미지와 패션 코디 이미지로 변화된 내 모습을 바로 확인하세요.",
+                accent: "#C9A96E",
               },
-            ].map((step, i) => (
-              <div key={i} className="glass-card rounded-3xl p-7 relative overflow-hidden">
-                {/* 번호 배경 */}
-                <span className="absolute top-4 right-5 text-6xl font-black text-white/4 select-none">{step.num}</span>
-                {/* 아이콘 */}
-                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mb-5
-                  ${step.color === "purple" ? "bg-purple-500/20 border border-purple-500/30" :
-                    step.color === "pink" ? "bg-pink-500/20 border border-pink-500/30" :
-                    "bg-amber-500/20 border border-amber-500/30"}`}>
-                  {step.icon}
+            ].map(({ num, icon, title, desc }) => (
+              <div key={num} className="editorial-card" style={{ position: "relative" }}>
+                {/* 배경 번호 */}
+                <p style={{ position: "absolute", top: 20, right: 24, fontSize: 48, fontWeight: 900, color: "rgba(28,28,30,0.06)", lineHeight: 1, userSelect: "none" }}>
+                  {num}
+                </p>
+
+                <div className="step-icon-wrap" style={{ marginBottom: 20 }}>
+                  {icon}
                 </div>
-                <div className={`text-xs font-bold tracking-widest uppercase mb-2
-                  ${step.color === "purple" ? "text-purple-400" : step.color === "pink" ? "text-pink-400" : "text-amber-400"}`}>
-                  Step {step.num}
-                </div>
-                <h3 className="text-xl font-black mb-3">{step.title}</h3>
-                <p className="text-white/50 text-sm leading-relaxed">{step.desc}</p>
+
+                <p style={{ fontSize: 18, fontWeight: 800, color: "#1C1C1E", marginBottom: 10, letterSpacing: "-0.01em" }}>{title}</p>
+                <p style={{ fontSize: 14, lineHeight: 1.7, color: "#6B6560" }}>{desc}</p>
+
+                {/* Gold accent dot */}
+                <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#C9A96E", marginTop: 20 }} />
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ── 5. FEATURE LAYERS ─────────────────────────────────────────────── */}
-      <section className="py-24 px-5">
-        <div ref={featRef} className="section-reveal max-w-5xl mx-auto">
-          <div className="text-center mb-16">
-            <p className="text-xs font-bold text-violet-400 tracking-widest uppercase mb-3">3-Layer Analysis</p>
-            <h2 className="text-3xl sm:text-4xl font-black mb-4">
-              하나의 사진,<br />
-              <span className="gradient-text">세 가지 인사이트</span>
+      {/* ── 3-LAYER FEATURES — 유일한 다크 섹션 ────────────────────────────── */}
+      <section ref={refFeatures} className="section-reveal dark-section" style={{ padding: "96px 0" }}>
+        <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 24px" }}>
+          <div style={{ marginBottom: 64, textAlign: "center" }}>
+            <p className="editorial-label" style={{ marginBottom: 16 }}>3-LAYER ANALYSIS</p>
+            <h2 style={{ fontSize: "clamp(28px, 4vw, 44px)", fontWeight: 900, letterSpacing: "-0.03em", lineHeight: 1.1, color: "#F7F4EF" }}>
+              깊이 다른 분석,<br /><span className="gold-text">3가지 레이어.</span>
             </h2>
           </div>
 
-          <div className="space-y-5">
+          <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr auto 1fr", gap: 0, alignItems: "stretch" }} className="feature-grid">
             {[
               {
-                layer: "Layer 1",
-                icon: <Palette size={24} className="text-violet-300" />,
-                title: "퍼스널 컬러 진단",
-                desc: "봄 웜·여름 쿨·가을 웜·겨울 쿨 4계절 분석. 나에게 생기를 주는 색을 찾아드려요. 어울리지 않는 색도 함께 알려드려 쇼핑 실수를 막아줍니다.",
-                tags: ["봄 웜", "여름 쿨", "가을 웜", "겨울 쿨"],
-                accent: "#8b5cf6",
-                bg: "bg-violet-500/8 border-violet-500/20",
+                num: "01",
+                icon: <Palette size={20} color="#C9A96E" />,
+                title: "퍼스널 컬러 & 얼굴형",
+                desc: "봄 웜 · 여름 쿨 · 가을 웜 · 겨울 쿨 4계절 분류와 얼굴형 분석으로 나에게 어울리는 컬러 팔레트를 발견합니다.",
+                tags: ["퍼스널 컬러", "얼굴형", "체형", "그루밍 팁"],
               },
               {
-                layer: "Layer 2",
-                icon: <Scissors size={24} className="text-teal-300" />,
-                title: "헤어스타일 추천 + AI 합성",
-                desc: "얼굴형과 퍼스널 컬러에 맞는 헤어스타일을 추천하고, 내 얼굴 사진에 직접 합성해 드려요. 미용실 가기 전 미리 확인하세요.",
-                tags: ["Best 추천", "2nd 추천", "피할 스타일"],
-                accent: "#14b8a6",
-                bg: "bg-teal-500/8 border-teal-500/20",
+                num: "02",
+                icon: <Scissors size={20} color="#C9A96E" />,
+                title: "헤어스타일 합성",
+                desc: "내 사진에 직접 추천 헤어를 합성해 드려요. 나이대·모질·TPO를 반영한 2026 트렌드 헤어 추천입니다.",
+                tags: ["헤어 합성", "2026 트렌드", "TPO 반영", "메이크업 통일"],
               },
               {
-                layer: "Layer 3",
-                icon: <ShoppingBag size={24} className="text-pink-300" />,
-                title: "패션 + 포인트 아이템",
-                desc: "체형과 라이프스타일을 반영한 패션 스타일 추천. 어울리는 아이템까지 구체적으로 제안해 드려요. 결정 장애 걱정 없이 오늘의 코디를 완성하세요.",
-                tags: ["아우터", "상·하의", "포인트 아이템"],
-                accent: "#ec4899",
-                bg: "bg-pink-500/8 border-pink-500/20",
+                num: "03",
+                icon: <ShoppingBag size={20} color="#C9A96E" />,
+                title: "패션 & 아이템",
+                desc: "전신 사진이 있다면 직접 패션을 입혀드려요. 포인트 아이템 3개와 구체적인 스타일링 가이드까지 제공합니다.",
+                tags: ["전신 합성", "포인트 아이템", "계절 소재", "코디 이미지"],
               },
-            ].map((feat, i) => (
-              <div key={i} className={`feature-row flex flex-col md:flex-row items-center gap-8 rounded-3xl p-8 border ${feat.bg}`}
-                style={{ background: `${feat.accent}08` }}>
-                {/* 텍스트 */}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-3">
-                    <div className="w-9 h-9 rounded-xl flex items-center justify-center"
-                      style={{ background: `${feat.accent}25`, border: `1px solid ${feat.accent}40` }}>
-                      {feat.icon}
-                    </div>
-                    <span className="text-xs font-bold tracking-widest uppercase" style={{ color: feat.accent }}>{feat.layer}</span>
+            ].map(({ num, icon, title, desc, tags }, i) => (
+              <React.Fragment key={num}>
+                <div style={{ padding: "0 24px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20 }}>
+                    <div className="feature-icon-wrap">{icon}</div>
+                    <span style={{ fontFamily: "Courier New, monospace", fontSize: 13, fontWeight: 700, color: "#C9A96E" }}>{num}</span>
                   </div>
-                  <h3 className="text-2xl font-black mb-3">{feat.title}</h3>
-                  <p className="text-white/50 text-sm leading-relaxed mb-4">{feat.desc}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {feat.tags.map(tag => (
-                      <span key={tag} className="px-3 py-1 rounded-full text-xs font-semibold"
-                        style={{ background: `${feat.accent}20`, border: `1px solid ${feat.accent}35`, color: feat.accent }}>
+
+                  <p style={{ fontSize: 18, fontWeight: 800, color: "#F7F4EF", marginBottom: 12, letterSpacing: "-0.01em" }}>{title}</p>
+                  <p style={{ fontSize: 14, lineHeight: 1.75, color: "#8A8480", marginBottom: 20 }}>{desc}</p>
+
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {tags.map((tag) => (
+                      <span key={tag} style={{ fontSize: 11, fontWeight: 600, border: "1px solid rgba(247,244,239,0.25)", borderRadius: 2, padding: "4px 10px", color: "rgba(247,244,239,0.6)" }}>
                         {tag}
                       </span>
                     ))}
                   </div>
                 </div>
-                {/* 비주얼 플레이스홀더 */}
-                <div className="flex-shrink-0 w-full md:w-56 h-48 rounded-2xl flex items-center justify-center relative overflow-hidden"
-                  style={{ background: `linear-gradient(135deg, ${feat.accent}15, ${feat.accent}05)`, border: `1px solid ${feat.accent}20` }}>
-                  <div style={{ color: feat.accent, opacity: 0.4 }}>
-                    {React.cloneElement(feat.icon, { size: 64 })}
-                  </div>
-                  <div className="absolute inset-0 bg-gradient-to-br from-transparent to-black/30" />
-                  <div className="absolute bottom-3 left-3 right-3">
-                    <div className="h-2 rounded-full mb-1.5" style={{ background: `${feat.accent}40`, width: "70%" }} />
-                    <div className="h-2 rounded-full" style={{ background: `${feat.accent}25`, width: "50%" }} />
-                  </div>
+
+                {/* divider — 마지막 아이템 제외 */}
+                {i < 2 && <div className="feature-divider" />}
+              </React.Fragment>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── FINAL CTA ────────────────────────────────────────────────────────── */}
+      <section ref={refCta} className="section-reveal" style={{ padding: "96px 0", backgroundColor: "#EDE9E1" }}>
+        <div style={{ maxWidth: 640, margin: "0 auto", padding: "0 24px", textAlign: "center" }}>
+          <p className="editorial-label" style={{ marginBottom: 20 }}>지금 바로</p>
+
+          <h2 className="display-text" style={{ marginBottom: 20 }}>
+            나의 스타일을<br />
+            <span className="gold-text">발견</span>하세요
+          </h2>
+
+          <p style={{ fontSize: 16, color: "#6B6560", lineHeight: 1.75, marginBottom: 40 }}>
+            무료 · 사진 1장 · 30초
+          </p>
+
+          <button className="primary-btn" onClick={goToApp} style={{ marginBottom: 32, fontSize: 16, padding: "18px 40px" }}>
+            Google로 무료 시작하기
+            <ArrowRight size={18} />
+          </button>
+
+          {/* 체크리스트 */}
+          <div style={{ display: "inline-flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>
+            {[
+              "일 5회 무료 분석 제공",
+              "분석 후 이미지 즉시 삭제",
+              "회원가입 없이 Google 로그인",
+            ].map((text) => (
+              <div key={text} className="check-item">
+                <div className="check-dot">
+                  <Check size={10} color="#C9A96E" />
                 </div>
+                {text}
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ── 6. PRIVACY TRUST ──────────────────────────────────────────────── */}
-      <section className="py-24 px-5">
-        <div ref={privacyRef} className="section-reveal max-w-3xl mx-auto">
-          <div className="double-bezel rounded-3xl p-10 text-center relative overflow-hidden">
-            <div className="absolute -top-10 left-1/2 -translate-x-1/2 w-40 h-40 rounded-full bg-green-500/15 filter blur-3xl" />
-            <div className="relative">
-              <div className="w-14 h-14 rounded-2xl bg-green-500/20 border border-green-500/30 flex items-center justify-center mx-auto mb-6">
-                <Lock size={26} className="text-green-400" />
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-black mb-3">당신의 사진은 안전합니다</h2>
-              <p className="text-white/50 text-base mb-10 max-w-md mx-auto leading-relaxed">
-                업로드된 사진은 AI 분석에만 사용되며,<br />분석 완료 즉시 서버에서 영구 삭제됩니다.
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {[
-                  { icon: <Check size={16} />, text: "분석 직후 서버 즉시 삭제" },
-                  { icon: <Shield size={16} />, text: "외부 제3자 공유 없음" },
-                  { icon: <Lock size={16} />, text: "개인정보처리방침 준수" },
-                ].map((item, i) => (
-                  <div key={i} className="flex items-center gap-2.5 justify-center p-4 rounded-2xl bg-green-500/10 border border-green-500/20">
-                    <div className="text-green-400 flex-shrink-0">{item.icon}</div>
-                    <span className="text-sm text-white/70 font-medium text-left">{item.text}</span>
-                  </div>
-                ))}
-              </div>
-              <button
-                onClick={() => window.location.href = "/privacy"}
-                className="mt-6 text-xs text-white/30 hover:text-white/60 transition-colors underline underline-offset-2"
-              >
-                개인정보처리방침 전문 보기
-              </button>
+      {/* ── FOOTER ───────────────────────────────────────────────────────────── */}
+      <footer style={{ backgroundColor: "#1C1C1E", padding: "48px 0 32px" }}>
+        <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 24px" }}>
+          {/* 상단 */}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 40, flexWrap: "wrap", gap: 24 }}>
+            {/* 로고 */}
+            <div>
+              <p style={{ fontSize: 22, fontWeight: 900, letterSpacing: "-0.03em", color: "#F7F4EF", marginBottom: 6 }}>LYRA</p>
+              <p style={{ fontSize: 12, color: "#6B6560" }}>AI 패션 이미지 컨설턴트</p>
+            </div>
+
+            {/* 링크 */}
+            <div style={{ display: "flex", gap: 32, flexWrap: "wrap" }}>
+              <a href="/app" style={{ fontSize: 13, color: "#8A8480", textDecoration: "none", transition: "color 0.2s" }}
+                 onMouseEnter={e => (e.currentTarget.style.color = "#C9A96E")}
+                 onMouseLeave={e => (e.currentTarget.style.color = "#8A8480")}>
+                앱 시작하기
+              </a>
+              <a href="/privacy" style={{ fontSize: 13, color: "#8A8480", textDecoration: "none", transition: "color 0.2s" }}
+                 onMouseEnter={e => (e.currentTarget.style.color = "#C9A96E")}
+                 onMouseLeave={e => (e.currentTarget.style.color = "#8A8480")}>
+                개인정보처리방침
+              </a>
             </div>
           </div>
-        </div>
-      </section>
 
-      {/* ── 7. FINAL CTA ──────────────────────────────────────────────────── */}
-      <section className="py-24 px-5 relative">
-        <div className="orb absolute inset-0 m-auto w-[600px] h-[400px] bg-purple-700/15" />
-        <div ref={ctaRef} className="section-reveal max-w-2xl mx-auto text-center relative">
-          <p className="text-xs font-bold text-purple-400 tracking-widest uppercase mb-4">지금 시작하세요</p>
-          <h2 className="text-3xl sm:text-5xl font-black mb-5 leading-tight">
-            지금 바로<br />
-            <span className="gradient-text">나의 스타일을 발견하세요</span>
-          </h2>
-          <p className="text-white/45 text-base mb-3">
-            무료 · 사진 1장 · 30초
-          </p>
-          <p className="text-white/25 text-sm mb-10">회원가입 없이 Google 계정으로 즉시 시작</p>
+          {/* 하단 구분선 */}
+          <div style={{ height: 1, background: "rgba(201,169,110,0.2)", marginBottom: 24 }} />
 
-          <button
-            onClick={goToApp}
-            className="gradient-btn text-white font-black text-lg px-10 py-5 rounded-2xl inline-flex items-center gap-3 shadow-2xl"
-          >
-            <span>Google로 무료 시작하기</span>
-            <span className="arrow-anim"><ChevronRight size={22} /></span>
-          </button>
-
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-white/25">
-            <span className="flex items-center gap-1"><Check size={11} className="text-green-400" /> 무료</span>
-            <span className="flex items-center gap-1"><Check size={11} className="text-green-400" /> 하루 5회 무제한 분석</span>
-            <span className="flex items-center gap-1"><Check size={11} className="text-green-400" /> 분석 후 사진 즉시 삭제</span>
-          </div>
-        </div>
-      </section>
-
-      {/* ── 8. FOOTER ─────────────────────────────────────────────────────── */}
-      <footer className="border-t border-white/6 py-10 px-5">
-        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/25">
-          <div className="flex items-center gap-2">
-            <span className="font-black text-sm gradient-text">✦ LYRA</span>
-            <span>— AI 패션 이미지 컨설턴트</span>
-          </div>
-          <div className="flex items-center gap-5">
-            <button onClick={() => window.location.href = "/privacy"} className="hover:text-white/60 transition-colors">
-              개인정보처리방침
-            </button>
-            <span>© 2026 LYRA. All rights reserved.</span>
+          {/* 카피라이트 */}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+            <p style={{ fontSize: 12, color: "#4A4844" }}>© 2026 LYRA. AI 기반 스타일 분석 서비스.</p>
+            <p style={{ fontSize: 12, color: "#4A4844" }}>Powered by Gemini 2.5 Flash</p>
           </div>
         </div>
       </footer>
+
+      {/* 반응형 CSS */}
+      <style>{`
+        @media (max-width: 768px) {
+          .hero-grid {
+            grid-template-columns: 1fr !important;
+            gap: 40px !important;
+          }
+          .hero-visual {
+            order: -1;
+          }
+          .how-grid {
+            grid-template-columns: 1fr !important;
+          }
+          .feature-grid {
+            grid-template-columns: 1fr !important;
+          }
+          .feature-divider {
+            width: 100% !important;
+            height: 1px !important;
+            align-self: auto !important;
+            margin: 8px 0;
+            background: rgba(201, 169, 110, 0.25) !important;
+          }
+        }
+        @media (max-width: 640px) {
+          .primary-btn, .secondary-btn {
+            width: 100%;
+            justify-content: center;
+          }
+        }
+      `}</style>
     </div>
   );
 }

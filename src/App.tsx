@@ -165,23 +165,23 @@ const FASHION_STYLES: Record<
 // ------------------------------------------------------------
 const GENDER_THEME = {
   남성: {
-    bg: "bg-blue-600", bgHover: "hover:bg-blue-700",
-    bgLight: "bg-blue-50", border: "border-blue-200",
-    text: "text-blue-600", textDark: "text-blue-800",
-    ring: "focus:ring-blue-400",
-    selectedBtn: "bg-blue-600 text-white border-blue-600",
-    styleChip: "bg-blue-600 text-white border-blue-600",
-    uploadHover: "hover:border-blue-400",
+    bg: "bg-[#7A8FA6]", bgHover: "hover:bg-[#6A7F96]",
+    bgLight: "bg-[#7A8FA6]/10", border: "border-[#7A8FA6]/40",
+    text: "text-[#7A8FA6]", textDark: "text-[#4A6070]",
+    ring: "focus:ring-[#7A8FA6]/40",
+    selectedBtn: "bg-[#7A8FA6] text-white border-[#7A8FA6]",
+    styleChip: "bg-[#7A8FA6] text-white border-[#7A8FA6]",
+    uploadHover: "hover:border-[#7A8FA6]",
     fashionIcon: "👔",
   },
   여성: {
-    bg: "bg-rose-500", bgHover: "hover:bg-rose-600",
-    bgLight: "bg-rose-50", border: "border-rose-200",
-    text: "text-rose-500", textDark: "text-rose-800",
-    ring: "focus:ring-rose-400",
-    selectedBtn: "bg-rose-500 text-white border-rose-500",
-    styleChip: "bg-rose-500 text-white border-rose-500",
-    uploadHover: "hover:border-rose-400",
+    bg: "bg-[#C8847A]", bgHover: "hover:bg-[#B87470]",
+    bgLight: "bg-[#C8847A]/10", border: "border-[#C8847A]/40",
+    text: "text-[#C8847A]", textDark: "text-[#8A5450]",
+    ring: "focus:ring-[#C8847A]/40",
+    selectedBtn: "bg-[#C8847A] text-white border-[#C8847A]",
+    styleChip: "bg-[#C8847A] text-white border-[#C8847A]",
+    uploadHover: "hover:border-[#C8847A]",
     fashionIcon: "👗",
   },
 } as const;
@@ -287,10 +287,10 @@ function LyraCodeBadge({ code }: { code: string }) {
     <button
       onClick={handleCopy}
       title="클릭해서 코드 복사"
-      className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border-2 border-dashed border-purple-300 bg-purple-50 hover:bg-purple-100 transition-all group"
+      className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border-2 border-dashed border-[#C9A96E] bg-[#C9A96E]/10 hover:bg-[#C9A96E]/20 transition-all group"
     >
-      <span className="text-xs font-bold text-purple-700 tracking-wider">{code}</span>
-      <span className="text-[10px] text-purple-400 group-hover:text-purple-600 transition-colors">
+      <span className="text-xs font-bold text-[#8A6A30] tracking-wider">{code}</span>
+      <span className="text-[10px] text-[#C9A96E] group-hover:text-[#8A6A30] transition-colors">
         {copied ? "✓ 복사됨" : "복사"}
       </span>
     </button>
@@ -487,7 +487,7 @@ function FashionCard({
                       ? "bg-red-100 border-red-300 text-red-700"
                       : t.key === "second"
                       ? "bg-blue-100 border-blue-300 text-blue-700"
-                      : "bg-purple-100 border-purple-300 text-purple-700"
+                      : "bg-[#C9A96E]/20 border-[#C9A96E] text-[#8A6A30]"
                     : "bg-gray-50 border-gray-200 text-gray-400"
                 }`}
               >
@@ -508,7 +508,7 @@ function FashionCard({
                 </li>
               ))}
             </ul>
-            <p className="text-sm text-purple-600 italic bg-purple-50 rounded-xl px-3 py-2">
+            <p className="text-sm text-[#8A6A30] italic bg-[#C9A96E]/10 rounded-xl px-3 py-2">
               ✨ {fashion.wow_reason}
             </p>
           </>
@@ -646,19 +646,19 @@ function SamplePreview({ onLogin, signingIn }: { onLogin: () => void; signingIn:
   return (
     <div className="space-y-3">
       {/* 샘플 배지 */}
-      <div className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-purple-50 to-blue-50 border border-purple-200 rounded-2xl">
+      <div className="flex items-center gap-2 px-4 py-2.5 bg-[#C9A96E]/10 border border-[#C9A96E]/40 rounded-2xl">
         <span className="text-sm">✨</span>
-        <p className="text-xs font-semibold text-purple-700 flex-1">아래는 LYRA 분석 샘플입니다. 내 사진으로 분석하면 나만의 결과가 나와요.</p>
+        <p className="text-xs font-semibold text-[#8A6A30] flex-1">아래는 LYRA 분석 샘플입니다. 내 사진으로 분석하면 나만의 결과가 나와요.</p>
       </div>
 
       {/* 샘플 리포트 카드 */}
-      <div className="bg-white border-2 border-dashed border-purple-200 rounded-2xl p-5 space-y-4 relative overflow-hidden">
+      <div className="bg-white border-2 border-dashed border-[#C9A96E]/40 rounded-2xl p-5 space-y-4 relative overflow-hidden">
         {/* 블러 오버레이 — 하단 1/3 */}
         <div className="absolute bottom-0 left-0 right-0 h-28 bg-gradient-to-t from-white via-white/90 to-transparent z-10 flex items-end justify-center pb-4">
           <button
             onClick={onLogin}
             disabled={signingIn}
-            className="flex items-center gap-2 bg-gradient-to-r from-purple-600 to-blue-600 text-white text-sm font-bold px-5 py-2.5 rounded-xl shadow-md hover:opacity-90 transition-all disabled:opacity-60"
+            className="flex items-center gap-2 bg-[#1C1C1E] hover:bg-[#C9A96E] text-white text-sm font-bold px-5 py-2.5 rounded-xl shadow-md transition-all disabled:opacity-60"
           >
             {signingIn ? (
               <span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -670,7 +670,7 @@ function SamplePreview({ onLogin, signingIn }: { onLogin: () => void; signingIn:
         {/* LYRA 코드 */}
         <div className="flex items-center justify-between">
           <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest">샘플 분석 리포트</p>
-          <span className="px-3 py-1 rounded-full border-2 border-dashed border-purple-300 bg-purple-50 text-xs font-bold text-purple-700 tracking-wider">
+          <span className="px-3 py-1 rounded-full border-2 border-dashed border-[#C9A96E] bg-[#C9A96E]/10 text-xs font-bold text-[#8A6A30] tracking-wider">
             {SAMPLE_RESULT.lyraCode}
           </span>
         </div>
@@ -803,11 +803,11 @@ function PersonalColorQuiz({
                   <button
                     key={opt.result}
                     onClick={() => handleSub(opt.result)}
-                    className="flex flex-col items-center gap-1 bg-white border-2 border-gray-200 rounded-xl py-3 hover:border-purple-300 hover:bg-purple-50 transition-colors"
+                    className="flex flex-col items-center gap-1 bg-white border-2 border-gray-200 rounded-xl py-3 hover:border-[#C9A96E] hover:bg-[#C9A96E]/5 transition-colors"
                   >
                     <span className="text-2xl">{opt.emoji}</span>
                     <span className="text-xs font-medium text-gray-700 text-center leading-tight px-1">{opt.label}</span>
-                    <span className="text-[10px] font-semibold text-purple-500">{opt.result}</span>
+                    <span className="text-[10px] font-semibold text-[#8A6A30]">{opt.result}</span>
                   </button>
                 ))}
               </div>
@@ -2108,7 +2108,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 py-10 px-4">
+    <div className="min-h-screen bg-[#F7F4EF] py-10 px-4">
       {toast && <Toast message={toast} onClose={() => setToast(null)} />}
       {showOnboarding && (
         <OnboardingModal onClose={() => {
@@ -2181,13 +2181,13 @@ export default function App() {
           {/* 중앙: LYRA 타이틀 */}
           <div className="flex-1 text-center min-w-0">
             <h1
-              className={`text-3xl font-bold tracking-tight transition-colors duration-300 cursor-pointer hover:opacity-75 ${theme.text}`}
+              className="text-3xl font-black tracking-tight text-[#1C1C1E] cursor-pointer hover:text-[#C9A96E] transition-colors duration-300"
               onClick={() => window.location.href = "/"}
               title="홈으로"
             >
               LYRA
             </h1>
-            <p className="text-gray-400 text-xs sm:text-sm">AI 이미지 컨설턴트 — 3-레이어 스타일 분석</p>
+            <p className="text-[11px] font-semibold tracking-[0.15em] uppercase text-[#6B6560]">AI STYLE CONSULTANT</p>
           </div>
 
           {/* 우측: 로그인 영역 */}

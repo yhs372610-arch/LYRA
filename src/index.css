@@ -1,10 +1,23 @@
 @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css');
 @import "tailwindcss";
 
+/* ── LYRA 브랜드 컬러 토큰 ──────────────────────────────────────────────────── */
+@theme {
+  --color-lyra-ivory:    #F7F4EF;
+  --color-lyra-linen:    #EDE9E1;
+  --color-lyra-charcoal: #1C1C1E;
+  --color-lyra-stone:    #6B6560;
+  --color-lyra-sand:     #C4B8A8;
+  --color-lyra-gold:     #C9A96E;
+  --color-lyra-rose:     #C8847A;
+  --color-lyra-slate:    #7A8FA6;
+}
+
 @layer base {
   html, body {
     font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     overflow-x: hidden;
     max-width: 100vw;
+    background-color: #F7F4EF;
   }
 }
