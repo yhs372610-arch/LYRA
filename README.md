@@ -168,7 +168,7 @@ erDiagram
 
 ## 실행 방법
 
-Node.js 20 이상과 Java 17 이상(에뮬레이터용)이 필요합니다. **시연 모드는 운영 DB나 Gemini API에 연결하지 않으며** API 키도 필요 없습니다.
+Node.js 22 이상과 Java 17 이상(에뮬레이터용)이 필요합니다. **시연 모드는 운영 DB나 Gemini API에 연결하지 않으며** API 키도 필요 없습니다.
 
 ```bash
 git clone https://github.com/yhs372610-arch/LYRA.git
