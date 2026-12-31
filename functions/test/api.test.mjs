@@ -15,7 +15,7 @@ async function call(name, token, body = {}, opts = {}) {
     method: opts.method ?? "POST",
     headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     ...(opts.method === "GET" ? {} : { body: JSON.stringify(body) }),
-    signal: opts.signal ?? AbortSignal.timeout(8000),
+    signal: opts.signal ?? AbortSignal.timeout(20_000),
   });
   const raw = await res.text();
   let json = null;

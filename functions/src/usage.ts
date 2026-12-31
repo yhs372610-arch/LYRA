@@ -7,6 +7,8 @@ export const IMAGE_CALLS_PER_ANALYSIS = 8;
 // 이 시간이 지나도 끝나지 않은 요청은 인스턴스가 중단된 것으로 보고 다시 처리한다. (함수 제한 시간 60초보다 길게)
 const STALE_AFTER_MS = 3 * 60 * 1000;
 
+const ALREADY_EXISTS = 6; // gRPC 상태 코드
+
 export function getTodayKST(): string {
   return new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
@@ -84,15 +86,29 @@ export async function releaseAnalysis(db: Firestore, r: Reservation): Promise<vo
   });
 }
 
-/** 오늘 분석 횟수에 비례한 이미지 생성 한도를 확인하고 차감한다. */
+/**
+ * 오늘 분석 횟수에 비례한 이미지 생성 한도를 확인하고 한 칸을 차지한다.
+ * 이미지 요청은 화면에서 5건씩 동시에 온다. 카운터 하나를 트랜잭션으로 올리면 서로 기다리므로,
+ * 번호가 붙은 칸(문서)을 create()로 선점한다. 같은 칸은 한 요청만 만들 수 있다.
+ */
 export async function reserveImage(db: Firestore, uid: string): Promise<"ok" | "noAnalysis" | "limit"> {
-  const ref = usageRef(db, uid, getTodayKST());
-  return db.runTransaction(async (tx) => {
-    const data = (await tx.get(ref)).data();
-    const analyses: number = data?.count ?? 0;
-    if (analyses === 0) return "noAnalysis";
-    if ((data?.imageCount ?? 0) >= analyses * IMAGE_CALLS_PER_ANALYSIS) return "limit";
-    tx.update(ref, { imageCount: FieldValue.increment(1) });
-    return "ok";
-  });
+  const usage = usageRef(db, uid, getTodayKST());
+  const slots = usage.collection("images");
+  const [usageSnap, usedSnap] = await Promise.all([usage.get(), slots.select().get()]);
+  const analyses: number = usageSnap.data()?.count ?? 0;
+  if (analyses === 0) return "noAnalysis";
+
+  const used = new Set(usedSnap.docs.map((d) => d.id));
+  const free = Array.from({ length: analyses * IMAGE_CALLS_PER_ANALYSIS }, (_, i) => String(i)).filter((id) => !used.has(id));
+  // 동시에 온 요청이 같은 칸부터 시도하지 않도록 시작 위치를 흩어 놓는다.
+  const start = Math.floor(Math.random() * free.length);
+  for (let i = 0; i < free.length; i++) {
+    try {
+      await slots.doc(free[(start + i) % free.length]).create({ createdAt: FieldValue.serverTimestamp() });
+      return "ok";
+    } catch (e) {
+      if ((e as { code?: number }).code !== ALREADY_EXISTS) throw e;
+    }
+  }
+  return "limit";
 }
