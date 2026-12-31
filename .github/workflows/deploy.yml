@@ -13,7 +13,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       # 프론트엔드 빌드
       - name: Install frontend dependencies
@@ -36,4 +36,4 @@ jobs:
 
       # Firebase 배포 (프론트엔드 + 백엔드 동시)
       - name: Deploy to Firebase
-        run: npx firebase-tools deploy --force --token "${{ secrets.FIREBASE_TOKEN }}" --project lyra-491003
+        run: npx -y firebase-tools@14 deploy --force --token "${{ secrets.FIREBASE_TOKEN }}" --project lyra-491003

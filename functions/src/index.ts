@@ -2,17 +2,14 @@ import { onRequest } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import * as admin from "firebase-admin";
+import type { Request } from "firebase-functions/v2/https";
+import type { Response } from "express";
+import {
+  DAILY_LIMIT, completeAnalysis, getTodayKST, releaseAnalysis, reserveAnalysis, reserveImage,
+} from "./usage";
 
 admin.initializeApp();
 const db = admin.firestore();
-
-const DAILY_LIMIT = 5;
-
-function getTodayKST(): string {
-  const now = new Date();
-  const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
-  return kst.toISOString().slice(0, 10);
-}
 
 function getSeasonKST(): { label: string; fabrics: string } {
   const now = new Date();
@@ -26,72 +23,54 @@ function getSeasonKST(): { label: string; fabrics: string } {
   return { label: `겨울 (${month}월)`, fabrics: "울, 캐시미어, 두꺼운 니트, 퍼" };
 }
 
-// 토큰 검증만 (사용량 체크 없음 — 이미지 함수용)
-async function verifyAuth(authHeader: string | undefined): Promise<string | null> {
-  if (!authHeader?.startsWith("Bearer ")) {
-    console.warn("[verifyAuth] Authorization 헤더 없음 또는 형식 오류");
-    return null;
-  }
+// 두 번째 인자 true: 차단(disabled)되거나 세션이 취소된 사용자는 토큰이 만료되기 전이라도 거부한다.
+async function verifyUser(req: Request): Promise<admin.auth.DecodedIdToken | null> {
+  const header = req.headers.authorization;
+  if (!header?.startsWith("Bearer ")) return null;
   try {
-    const decoded = await admin.auth().verifyIdToken(authHeader.slice(7));
-    return decoded.uid;
+    return await admin.auth().verifyIdToken(header.slice(7), true);
   } catch (e) {
-    console.error("[verifyAuth] verifyIdToken 실패:", e instanceof Error ? e.message : e);
+    console.warn("[verifyUser] 토큰 거부:", e instanceof Error ? e.message : e);
     return null;
   }
 }
 
-// 이미지 생성 함수용: 당일 분석 횟수가 1 이상인 사용자만 허용 (무분별한 반복 호출 방지)
-async function verifyAuthWithUsageCheck(authHeader: string | undefined): Promise<string | null> {
-  if (!authHeader?.startsWith("Bearer ")) return null;
-  try {
-    const decoded = await admin.auth().verifyIdToken(authHeader.slice(7));
-    const uid = decoded.uid;
-    const date = getTodayKST();
-    const usageSnap = await db.doc(`users/${uid}/usage/${date}`).get();
-    const todayCount = usageSnap.exists ? (usageSnap.data()?.count ?? 0) : 0;
-    if (todayCount === 0) return null; // 오늘 분석을 한 번도 하지 않은 경우 차단
-    return uid;
-  } catch {
-    return null;
-  }
+// 관리자 Custom Claim 검증
+async function requireAdmin(req: Request, res: Response): Promise<boolean> {
+  if ((await verifyUser(req))?.admin === true) return true;
+  res.status(403).json({ error_message: "어드민 권한이 없습니다." });
+  return false;
 }
 
-// 어드민 Custom Claim 검증
-async function verifyAdmin(authHeader: string | undefined): Promise<string | null> {
-  if (!authHeader?.startsWith("Bearer ")) return null;
-  try {
-    const decoded = await admin.auth().verifyIdToken(authHeader.slice(7));
-    if (decoded.admin !== true) return null;
-    return decoded.uid;
-  } catch {
-    return null;
+// 이미지 생성 함수용: 로그인 + 오늘 분석 횟수에 비례한 이미지 생성 한도 확인
+async function requireImageQuota(req: Request, res: Response): Promise<boolean> {
+  const user = await verifyUser(req);
+  if (!user) {
+    res.status(401).json({ error_message: "로그인이 필요합니다." });
+    return false;
   }
+  const quota = await reserveImage(db, user.uid);
+  if (quota === "ok") return true;
+  if (quota === "noAnalysis") res.status(403).json({ error_message: "오늘의 분석 기록이 없습니다. 먼저 분석을 받아 주세요." });
+  else res.status(429).json({ error_message: "오늘 생성할 수 있는 이미지 수를 모두 사용했습니다." });
+  return false;
 }
 
-// 토큰 검증 + 사용량 체크 (analyzeStyle용, customLimit 반영)
-async function verifyAndCheckLimit(
-  authHeader: string | undefined
-): Promise<{ uid: string; todayCount: number; effectiveLimit: number } | null> {
-  if (!authHeader?.startsWith("Bearer ")) return null;
-  const token = authHeader.slice(7);
+const isText = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
+// Firestore 문서 ID와 Auth uid로 쓸 수 있는 값만 허용한다.
+const isId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(v);
+
+// 처리하지 못한 예외가 응답 없이 끝나지 않도록 모든 핸들러를 감싼다.
+type Handler = (req: Request, res: Response) => Promise<void>;
+const safe = (handler: Handler): Handler => async (req, res) => {
   try {
-    const decoded = await admin.auth().verifyIdToken(token);
-    const uid = decoded.uid;
-    const date = getTodayKST();
-    const [usageSnap, settingsSnap] = await Promise.all([
-      db.doc(`users/${uid}/usage/${date}`).get(),
-      db.doc(`users/${uid}/settings/data`).get(),
-    ]);
-    const todayCount = usageSnap.exists ? (usageSnap.data()?.count ?? 0) : 0;
-    const customLimit = settingsSnap.exists ? (settingsSnap.data()?.customLimit ?? null) : null;
-    const effectiveLimit = customLimit !== null ? customLimit : DAILY_LIMIT;
-    return { uid, todayCount, effectiveLimit };
+    if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
+    await handler(req, res);
   } catch (e) {
-    console.error("[verifyAndCheckLimit] 실패:", e instanceof Error ? e.message : e);
-    return null;
+    console.error("[unhandled]", e);
+    if (!res.headersSent) res.status(500).json({ error_message: "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요." });
   }
-}
+};
 
 // 이미지 base64 크기 검증 (~10MB 제한)
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -129,12 +108,6 @@ function getImageWidth(base64: string): number | null {
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 function validateMimeType(mimeType: string): boolean {
   return ALLOWED_MIME_TYPES.has(mimeType);
-}
-
-async function incrementUsage(uid: string): Promise<void> {
-  const date = getTodayKST();
-  const ref = db.doc(`users/${uid}/usage/${date}`);
-  await ref.set({ count: admin.firestore.FieldValue.increment(1) }, { merge: true });
 }
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
@@ -628,23 +601,15 @@ async function generateImageFromText(apiKey: string, prompt: string): Promise<st
 // ============================================================
 export const analyzeStyle = onRequest(
   { secrets: [geminiApiKey], region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public", serviceAccount: "lyra-491003@appspot.gserviceaccount.com" },
-  async (req, res) => {
-    if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
-
-    // ── 인증 + 사용량 확인 ──
-    const authResult = await verifyAndCheckLimit(req.headers.authorization);
-    if (!authResult) {
+  safe(async (req, res) => {
+    const user = await verifyUser(req);
+    if (!user) {
       res.status(401).json({ error_message: "로그인이 필요합니다. Google 계정으로 로그인해 주세요." });
       return;
     }
-    if (authResult.todayCount >= authResult.effectiveLimit) {
-      res.status(429).json({
-        error_message: `오늘 무료 분석 횟수(${authResult.effectiveLimit}회)를 모두 사용했습니다. 내일 다시 시도해 주세요.`,
-      });
-      return;
-    }
 
-    const { imageBase64, mimeType, bodyImageBase64, bodyMimeType, scenario, userProfile, fashionStyles } = req.body as {
+    const { imageBase64, mimeType, bodyImageBase64, bodyMimeType, scenario, userProfile, fashionStyles, requestId } = (req.body ?? {}) as {
+      requestId?: string;
       imageBase64: string;
       mimeType: string;
       bodyImageBase64?: string;
@@ -668,6 +633,14 @@ export const analyzeStyle = onRequest(
       fashionStyles?: string[];
     };
 
+    if (!isText(imageBase64) || !isText(scenario?.category) || !isText(scenario?.sub_category)) {
+      res.status(400).json({ error_message: "사진과 상황(TPO)을 모두 입력해 주세요." });
+      return;
+    }
+    if (requestId !== undefined && !isId(requestId)) {
+      res.status(400).json({ error_message: "요청 ID 형식이 올바르지 않습니다." });
+      return;
+    }
     if (!validateImageSize(imageBase64)) {
       res.status(413).json({ error_message: "이미지 크기가 너무 큽니다. (최대 10MB)" });
       return;
@@ -816,22 +789,43 @@ export const analyzeStyle = onRequest(
     }
     contentParts.push({ text: userText });
 
-    const result = await model.generateContent(contentParts);
+    // ── 사용량 선차감 (한도 확인과 차감을 한 트랜잭션으로) ──
+    const reserved = await reserveAnalysis(db, user.uid, requestId);
+    if (reserved.kind === "replay") { res.json(reserved.response); return; }
+    if (reserved.kind === "inProgress") {
+      res.status(409).json({ error_message: "같은 요청을 처리하고 있습니다. 잠시만 기다려 주세요." });
+      return;
+    }
+    if (reserved.kind === "limit") {
+      res.status(429).json({
+        error_message: `오늘 무료 분석 횟수(${reserved.limit}회)를 모두 사용했습니다. 내일 다시 시도해 주세요.`,
+      });
+      return;
+    }
+    const { reservation } = reserved;
 
-    const rawText = result.response.text();
-    const codeBlockMatch = rawText.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
-    const jsonText = codeBlockMatch ? codeBlockMatch[1] : rawText.trim();
-
-    const parsed = JSON.parse(jsonText);
-    if (parsed.status === "error") {
-      res.status(400).json(parsed);
+    let parsed;
+    try {
+      const result = await model.generateContent(contentParts);
+      const rawText = result.response.text();
+      const codeBlockMatch = rawText.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
+      parsed = JSON.parse(codeBlockMatch ? codeBlockMatch[1] : rawText.trim());
+    } catch (e) {
+      console.error("[analyzeStyle] AI 응답 처리 실패:", e instanceof Error ? e.message : e);
+      await releaseAnalysis(db, reservation);
+      res.status(502).json({ error_message: "AI 분석에 실패했습니다. 횟수는 차감되지 않았으니 다시 시도해 주세요." });
+      return;
+    }
+    if (parsed?.status !== "success") {
+      await releaseAnalysis(db, reservation);
+      res.status(400).json({ status: "error", error_message: parsed?.error_message ?? "사진을 분석할 수 없습니다." });
       return;
     }
 
-    // 분석 성공 → 사용량 +1
-    await incrementUsage(authResult.uid);
-    res.json({ ...parsed, remainingToday: authResult.effectiveLimit - authResult.todayCount - 1 });
-  }
+    const response = { ...parsed, remainingToday: reservation.remainingToday };
+    await completeAnalysis(db, reservation, response);
+    res.json(response);
+  })
 );
 
 // ============================================================
@@ -839,11 +833,8 @@ export const analyzeStyle = onRequest(
 // ============================================================
 export const generateHairImage = onRequest(
   { secrets: [geminiApiKey], region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public", serviceAccount: "lyra-491003@appspot.gserviceaccount.com", timeoutSeconds: 120, memory: "512MiB" },
-  async (req, res) => {
-    if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
-
-    const uid = await verifyAuthWithUsageCheck(req.headers.authorization);
-    if (!uid) { res.status(401).json({ error_message: "로그인이 필요하거나 오늘의 분석 기록이 없습니다." }); return; }
+  safe(async (req, res) => {
+    if (!(await requireImageQuota(req, res))) return;
 
     const { hairStyleName, actionPlan, gender, personalColor, faceImageBase64, faceMimeType, ageGroup, tpo, avoidHair, hairTexture, fashionStyles, bangsPref, styleTendency, groomingTips } = req.body as {
       hairStyleName: string;
@@ -1012,7 +1003,7 @@ export const generateHairImage = onRequest(
     const imageDataUrl = await generateImageFromText(geminiApiKey.value(), prompt);
     console.log("[generateHairImage] 참고 이미지 생성:", imageDataUrl ? "성공" : "실패");
     res.json({ imageDataUrl, synthesized: false });
-  }
+  })
 );
 
 // ============================================================
@@ -1020,11 +1011,8 @@ export const generateHairImage = onRequest(
 // ============================================================
 export const generateOutfitImage = onRequest(
   { secrets: [geminiApiKey], region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public", serviceAccount: "lyra-491003@appspot.gserviceaccount.com" },
-  async (req, res) => {
-    if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
-
-    const uid = await verifyAuthWithUsageCheck(req.headers.authorization);
-    if (!uid) { res.status(401).json({ error_message: "로그인이 필요하거나 오늘의 분석 기록이 없습니다." }); return; }
+  safe(async (req, res) => {
+    if (!(await requireImageQuota(req, res))) return;
 
     const { prompt, bodyImageBase64, bodyMimeType, hairStyleName, hairActionPlan, accessories, bangsPref, groomingTips } = req.body as {
       prompt: string;
@@ -1125,7 +1113,7 @@ export const generateOutfitImage = onRequest(
       `Do NOT cut off at knees, thighs, waist, or ankles. Portrait orientation.`
     );
     res.json({ imageDataUrl, synthesized: false });
-  }
+  })
 );
 
 // ============================================================
@@ -1133,13 +1121,10 @@ export const generateOutfitImage = onRequest(
 // ============================================================
 export const generateItemImageFn = onRequest(
   { secrets: [geminiApiKey], region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public", serviceAccount: "lyra-491003@appspot.gserviceaccount.com" },
-  async (req, res) => {
-    if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
+  safe(async (req, res) => {
+    if (!(await requireImageQuota(req, res))) return;
 
-    const uid = await verifyAuthWithUsageCheck(req.headers.authorization);
-    if (!uid) { res.status(401).json({ error_message: "로그인이 필요하거나 오늘의 분석 기록이 없습니다." }); return; }
-
-    const { itemDescription } = req.body as { itemDescription: string };
+    const { itemDescription } = (req.body ?? {}) as { itemDescription: string };
     const prompt =
       `Professional product photography of a fashion accessory: ${itemDescription}. ` +
       `Clean white background, soft studio lighting, no model, isolated item, ` +
@@ -1147,7 +1132,7 @@ export const generateItemImageFn = onRequest(
 
     const imageDataUrl = await generateImageFromText(geminiApiKey.value(), prompt);
     res.json({ imageDataUrl });
-  }
+  })
 );
 
 // ============================================================
@@ -1155,14 +1140,13 @@ export const generateItemImageFn = onRequest(
 // ============================================================
 export const setAdminClaim = onRequest(
   { region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public", serviceAccount: "lyra-491003@appspot.gserviceaccount.com" },
-  async (req, res) => {
-    if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
+  safe(async (req, res) => {
+    const user = await verifyUser(req);
+    if (!user) { res.status(401).json({ error_message: "로그인이 필요합니다." }); return; }
 
-    const uid = await verifyAuth(req.headers.authorization);
-    if (!uid) { res.status(401).json({ error: "로그인이 필요합니다." }); return; }
-
-    const { targetUid } = req.body as { targetUid?: string };
-    const finalTargetUid = targetUid ?? uid;
+    const { targetUid } = (req.body ?? {}) as { targetUid?: string };
+    if (targetUid !== undefined && !isId(targetUid)) { res.status(400).json({ error_message: "targetUid 형식 오류" }); return; }
+    const finalTargetUid = targetUid ?? user.uid;
 
     // 기존 어드민 존재 여부를 Firebase Auth Custom Claims 기반으로 확인 (Firestore 불필요)
     let hasExistingAdmin = false;
@@ -1175,15 +1159,18 @@ export const setAdminClaim = onRequest(
       pageToken = listResult.pageToken;
     } while (!hasExistingAdmin && pageToken);
 
-    if (hasExistingAdmin) {
-      // 이미 어드민 존재 → 기존 어드민만 호출 가능
-      const adminUid = await verifyAdmin(req.headers.authorization);
-      if (!adminUid) { res.status(403).json({ error: "어드민 권한이 없습니다." }); return; }
+    // 어드민이 있으면 어드민만, 없으면 환경변수로 지정한 소유자 본인만 등록할 수 있다.
+    const isOwner =
+      !!process.env.ADMIN_BOOTSTRAP_EMAIL && user.email_verified === true &&
+      user.email === process.env.ADMIN_BOOTSTRAP_EMAIL && finalTargetUid === user.uid;
+    if (hasExistingAdmin ? user.admin !== true : !isOwner) {
+      res.status(403).json({ error_message: "어드민 권한이 없습니다." });
+      return;
     }
 
     await admin.auth().setCustomUserClaims(finalTargetUid, { admin: true });
     res.json({ success: true, targetUid: finalTargetUid });
-  }
+  })
 );
 
 // ============================================================
@@ -1191,11 +1178,8 @@ export const setAdminClaim = onRequest(
 // ============================================================
 export const adminGetUsers = onRequest(
   { region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public", serviceAccount: "lyra-491003@appspot.gserviceaccount.com" },
-  async (req, res) => {
-    if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
-
-    const adminUid = await verifyAdmin(req.headers.authorization);
-    if (!adminUid) { res.status(403).json({ error: "어드민 권한이 없습니다." }); return; }
+  safe(async (req, res) => {
+    if (!(await requireAdmin(req, res))) return;
 
     const listResult = await admin.auth().listUsers(200);
     const today = getTodayKST();
@@ -1223,7 +1207,7 @@ export const adminGetUsers = onRequest(
     // 가입일 최신순 정렬
     users.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     res.json({ users, defaultLimit: DAILY_LIMIT });
-  }
+  })
 );
 
 // ============================================================
@@ -1231,18 +1215,18 @@ export const adminGetUsers = onRequest(
 // ============================================================
 export const adminSetUserDisabled = onRequest(
   { region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public", serviceAccount: "lyra-491003@appspot.gserviceaccount.com" },
-  async (req, res) => {
-    if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
-
-    const adminUid = await verifyAdmin(req.headers.authorization);
-    if (!adminUid) { res.status(403).json({ error: "어드민 권한이 없습니다." }); return; }
+  safe(async (req, res) => {
+    if (!(await requireAdmin(req, res))) return;
 
     const { targetUid, disabled } = req.body as { targetUid: string; disabled: boolean };
-    if (!targetUid) { res.status(400).json({ error: "targetUid 필요" }); return; }
+    if (!isId(targetUid) || typeof disabled !== "boolean") {
+      res.status(400).json({ error_message: "targetUid와 disabled(true/false)가 필요합니다." });
+      return;
+    }
 
     await admin.auth().updateUser(targetUid, { disabled });
     res.json({ success: true, targetUid, disabled });
-  }
+  })
 );
 
 // ============================================================
@@ -1250,14 +1234,14 @@ export const adminSetUserDisabled = onRequest(
 // ============================================================
 export const adminSetUserLimit = onRequest(
   { region: "us-central1", cors: ALLOWED_ORIGINS, invoker: "public", serviceAccount: "lyra-491003@appspot.gserviceaccount.com" },
-  async (req, res) => {
-    if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
-
-    const adminUid = await verifyAdmin(req.headers.authorization);
-    if (!adminUid) { res.status(403).json({ error: "어드민 권한이 없습니다." }); return; }
+  safe(async (req, res) => {
+    if (!(await requireAdmin(req, res))) return;
 
     const { targetUid, customLimit } = req.body as { targetUid: string; customLimit: number | null };
-    if (!targetUid) { res.status(400).json({ error: "targetUid 필요" }); return; }
+    if (!isId(targetUid) || !(customLimit === null || (Number.isInteger(customLimit) && customLimit >= 0))) {
+      res.status(400).json({ error_message: "한도는 0 이상의 정수 또는 null(기본값)이어야 합니다." });
+      return;
+    }
 
     const settingsRef = db.doc(`users/${targetUid}/settings/data`);
     if (customLimit === null) {
@@ -1266,5 +1250,5 @@ export const adminSetUserLimit = onRequest(
       await settingsRef.set({ customLimit }, { merge: true });
     }
     res.json({ success: true, targetUid, customLimit });
-  }
+  })
 );

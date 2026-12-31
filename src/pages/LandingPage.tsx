@@ -223,19 +223,6 @@ export default function LandingPage() {
         }
 
         /* 아바타 스택 */
-        .avatar-stack { display: flex; }
-        .avatar-stack span {
-          width: 28px;
-          height: 28px;
-          border-radius: 50%;
-          border: 2px solid #F7F4EF;
-          margin-left: -8px;
-          font-size: 12px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-        .avatar-stack span:first-child { margin-left: 0; }
 
         /* 다크 섹션 버티컬 divider */
         .feature-divider {
@@ -329,7 +316,7 @@ export default function LandingPage() {
                 사진 한 장으로 에디토리얼 수준의<br />스타일 분석을 경험해보세요.
               </p>
 
-              <div className="fade-up-4" style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 36 }}>
+              <div className="fade-up-4" style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
                 <button className="primary-btn" onClick={goToApp}>
                   무료로 시작하기
                   <ArrowRight size={16} />
@@ -337,20 +324,6 @@ export default function LandingPage() {
                 <button className="secondary-btn" onClick={goToApp}>
                   결과 미리보기
                 </button>
-              </div>
-
-              {/* 소셜 증명 */}
-              <div className="fade-up-5" style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <div className="avatar-stack">
-                  {["#C8847A", "#7A8FA6", "#C9A96E", "#8FA3B8", "#B87470"].map((bg, i) => (
-                    <span key={i} style={{ background: bg, color: "#fff", fontSize: 11 }}>
-                      {["😊", "😎", "✨", "💄", "👗"][i]}
-                    </span>
-                  ))}
-                </div>
-                <p style={{ fontSize: 13, color: "#6B6560" }}>
-                  <strong style={{ color: "#1C1C1E" }}>1,200+명</strong>이 나만의 스타일을 발견했어요
-                </p>
               </div>
             </div>
 

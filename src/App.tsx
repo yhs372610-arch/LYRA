@@ -1359,10 +1359,12 @@ function InAppBrowserWall() {
 // ------------------------------------------------------------
 // App
 // ------------------------------------------------------------
+// 인앱브라우저면 안내 화면만 표시한다. Hook 호출 순서가 바뀌지 않도록 본문과 분리했다.
 export default function App() {
-  // 인앱브라우저 감지 — 즉시 Wall 표시
-  if (isInAppBrowser()) return <InAppBrowserWall />;
+  return isInAppBrowser() ? <InAppBrowserWall /> : <StyleApp />;
+}
 
+function StyleApp() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bodyFileInputRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
@@ -1654,11 +1656,11 @@ export default function App() {
     // 2) 코디 이미지 (전신 사진 있으면 합성 → Canvas 얼굴 복원, 없으면 랜덤 모델)
     // 전신 사진 있는 경우: imagen_prompt에서 Hair 섹션 제거 (헤어는 hairInstruction으로 별도 처리)
     // → imagen_prompt의 Hair 설명이 Gemini에게 헤어 색상 자유 해석 권한을 주는 문제 방지
-    const outfitOnlyPrompt = imagen_prompt.replace(/\.?\s*Hair:\s*[^\.]+\./i, '').trim();
+    const outfitOnlyPrompt = imagen_prompt.replace(/\.?\s*Hair:\s*[^.]+\./i, '').trim();
     // 전신 사진 없는 경우: imagen_prompt의 Hair 섹션을 추천된 헤어 상세 설명으로 교체
     const modelOutfitPrompt = (() => {
       const detail = `Hair: ${hair.style_name} — ${hair.action_plan}`;
-      const replaced = imagen_prompt.replace(/Hair:\s*[^\.\n,;]+/i, detail);
+      const replaced = imagen_prompt.replace(/Hair:\s*[^.\n,;]+/i, detail);
       return replaced !== imagen_prompt ? replaced : `${imagen_prompt} ${detail}.`;
     })();
 
