@@ -1,12 +1,15 @@
 import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
-import { getStorage } from "firebase/storage";
+import { connectAuthEmulator, getAuth } from "firebase/auth";
+import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
+import { connectStorageEmulator, getStorage } from "firebase/storage";
+
+// `npm run demo:web`(vite --mode demo)으로 실행하면 운영 Firebase 대신 로컬 에뮬레이터만 사용한다.
+const IS_DEMO = import.meta.env.MODE === "demo";
 
 const firebaseConfig = {
-  projectId: "lyra-491003",
+  projectId: IS_DEMO ? "demo-lyra" : "lyra-491003",
   appId: "1:299578511238:web:ec311a2021fda595fb2607",
-  storageBucket: "lyra-491003.firebasestorage.app",
+  storageBucket: IS_DEMO ? "demo-lyra.appspot.com" : "lyra-491003.firebasestorage.app",
   apiKey: "AIzaSyBApmwIpRgxj7SWr42eszNFaJdJ3QNjLJA",
   authDomain: "lyra-491003.web.app",
   messagingSenderId: "299578511238",
@@ -21,3 +24,9 @@ export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 export const storage = getStorage(app);
+
+if (IS_DEMO) {
+  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+  connectFirestoreEmulator(db, "127.0.0.1", 8080);
+  connectStorageEmulator(storage, "127.0.0.1", 9199);
+}

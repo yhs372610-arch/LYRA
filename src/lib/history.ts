@@ -39,7 +39,8 @@ export async function saveAnalysis(
     recommendations: LyraRecommendations;
   }
 ): Promise<string> {
-  const { imagen_prompt: _omit, ...recsWithoutPrompt } = data.recommendations;
+  const recsWithoutPrompt: Partial<LyraRecommendations> = { ...data.recommendations };
+  delete recsWithoutPrompt.imagen_prompt;
   const docRef = await addDoc(collection(db, "users", uid, "analyses"), {
     createdAt: serverTimestamp(),
     gender: data.gender,
